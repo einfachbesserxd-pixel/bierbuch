@@ -1,0 +1,11 @@
+{
+  "name": "bierbuch",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bierbuch: Getränke erfassen, Standardgetränke schätzen, Abende auswerten",
+  "scripts": {
+    "test": "node --test test/calc.test.js test/katalog.test.js",
+    "start": "python3 -m http.server 8080"
+  }
+}

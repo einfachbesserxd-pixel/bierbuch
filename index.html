@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d1914">
+  <title>Bierbuch · Prototyp</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 4h9v16H6zM15 8h3a2 2 0 0 1 0 4h-3' fill='none' stroke='%23d9962b' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=Archivo:wdth,wght@90..100,400..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo">Bierbuch</span>
+      <span class="serial">Nr. 02 · Prototyp</span>
+    </div>
+    <div class="top-actions">
+      <a class="round" href="widget.html?size=m" target="_blank" rel="noopener" aria-label="Widget öffnen" title="Widget öffnen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
+      </a>
+      <button id="theme" class="round" type="button" aria-label="Hell oder dunkel umschalten" title="Hell oder dunkel umschalten">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>
+      </button>
+      <button class="round" type="button" data-go="mehr" aria-label="Mehr: Orte, Daten, Einstellungen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- HEUTE -->
+    <section data-view="heute" aria-label="Heute">
+      <div id="hero" class="hero" aria-live="polite"></div>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Wochenlimit</h2><button class="link" type="button" data-go="ziele">Ändern</button></header>
+        <div id="limit-mini"></div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Abend-Bingo</h2><span class="kicker">9 Aufgaben</span></header>
+        <div id="bingo"></div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Noch einmal</h2><span class="kicker">ein Tap</span></header>
+        <div id="quick" class="quick"></div>
+      </article>
+    </section>
+
+    <!-- ABENDE -->
+    <section data-view="abende" aria-label="Abende" hidden>
+      <div class="toolbar">
+        <label class="sr" for="search">Abende durchsuchen</label>
+        <input id="search" type="search" placeholder="Suchen: Name, Marke, Ort, Notiz">
+        <label class="sr" for="place-filter">Nach Ort filtern</label>
+        <select id="place-filter"><option value="">Alle Orte</option></select>
+      </div>
+      <div class="merge-bar">
+        <button id="merge" class="btn" type="button" hidden>Ausgewählte Abende zusammenführen (<span id="merge-count">0</span>)</button>
+      </div>
+      <div id="sessions" class="sessions"></div>
+    </section>
+
+    <!-- AUSWERTUNG -->
+    <section data-view="auswertung" aria-label="Auswertung" hidden>
+      <div id="stats" class="stats"></div>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Letzte 7 Tage</h2><span class="kicker">Standardgetränke</span></header>
+        <div id="chart"></div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Vergleich Vormonat</h2></header>
+        <div id="compare"></div>
+      </article>
+
+      <article class="label-card wrapped-card">
+        <header class="card-head">
+          <h2>Jahresrückblick</h2>
+          <label class="sr" for="wr-year">Jahr</label>
+          <select id="wr-year" class="year-select"></select>
+        </header>
+        <div id="wr-body" class="wr-body"></div>
+        <label class="check">
+          <input id="wr-places" type="checkbox">
+          <span>Lieblingsort im Bild zeigen</span>
+        </label>
+        <div class="actions">
+          <button id="wr-save" class="btn primary" type="button">Als Bild speichern</button>
+        </div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head">
+          <h2>Wochen-Rückblick</h2>
+          <div class="week-nav">
+            <button id="wk-prev" class="round small" type="button" aria-label="Vorherige Woche">‹</button>
+            <span id="wk-label" class="kicker"></span>
+            <button id="wk-next" class="round small" type="button" aria-label="Nächste Woche">›</button>
+          </div>
+        </header>
+        <div id="wk-body" class="wr-body"></div>
+        <label class="check">
+          <input id="wk-places" type="checkbox">
+          <span>Orte im Bild zeigen</span>
+        </label>
+        <div class="actions">
+          <button id="wk-save" class="btn primary" type="button">Als Bild speichern</button>
+        </div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Ortskarte</h2><span class="kicker">Wo getrunken</span></header>
+        <div id="map" class="map"></div>
+        <ul id="map-list" class="plain-list"></ul>
+        <p class="muted">Standorte bleiben auf diesem Gerät. Es werden keine Kartenkacheln geladen.</p>
+      </article>
+
+      <article id="best" class="label-card best"></article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Insgesamt</h2></header>
+        <dl id="favs" class="facts"></dl>
+      </article>
+    </section>
+
+    <!-- ZIELE -->
+    <section data-view="ziele" aria-label="Ziele" hidden>
+      <article class="label-card">
+        <header class="card-head"><h2>Wochenlimit</h2><span class="kicker">Standardgetränke</span></header>
+        <form id="limit-form" class="inline-form" autocomplete="off">
+          <label class="sr" for="limit-input">Wochenlimit in Standardgetränken</label>
+          <input id="limit-input" type="text" inputmode="decimal" placeholder="z. B. 10">
+          <button class="btn" type="submit">Speichern</button>
+          <button id="limit-clear" class="btn ghost" type="button">Entfernen</button>
+        </form>
+        <div id="limit-status" class="limit-status"></div>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Wunschliste</h2><span class="kicker">probieren</span></header>
+        <form id="wish-form" class="inline-form" autocomplete="off">
+          <label class="sr" for="wish-name">Name</label>
+          <input id="wish-name" type="text" placeholder="Name, z. B. Kellerbier" maxlength="80" required>
+          <label class="sr" for="wish-brand">Marke</label>
+          <input id="wish-brand" type="text" placeholder="Marke (optional)" maxlength="80">
+          <button class="btn" type="submit">Hinzufügen</button>
+        </form>
+        <ul id="wishes" class="wishes"></ul>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Abzeichen</h2><span class="kicker" id="badge-count"></span></header>
+        <div id="badges" class="badges"></div>
+      </article>
+    </section>
+
+    <!-- MEHR -->
+    <section data-view="mehr" aria-label="Mehr" hidden>
+      <article class="label-card">
+        <header class="card-head"><h2>Orte</h2></header>
+        <form id="place-form" class="inline-form" autocomplete="off">
+          <label class="sr" for="place-input">Ortsname</label>
+          <input id="place-input" type="text" placeholder="Neuer Ort" maxlength="80" required>
+          <button class="btn" type="submit">Speichern</button>
+        </form>
+        <ul id="places" class="plain-list"></ul>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Eigene Getränke</h2><span class="kicker">Vorlagen</span></header>
+        <ul id="customs" class="plain-list"></ul>
+      </article>
+
+      <article class="label-card data">
+        <header class="card-head"><h2>Daten</h2></header>
+        <p class="muted">Alles bleibt auf diesem Gerät. JSON sichert alles, CSV ist für Tabellen. Import überspringt vorhandene IDs.</p>
+        <div class="actions">
+          <button id="export-json" class="btn" type="button">JSON exportieren</button>
+          <label class="btn ghost file">JSON importieren<input id="import-json" type="file" accept="application/json,.json" hidden></label>
+          <button id="export-csv" class="btn" type="button">CSV exportieren</button>
+          <label class="btn ghost file">CSV importieren<input id="import-csv" type="file" accept=".csv,text/csv" hidden></label>
+          <button id="wipe" class="btn danger" type="button">Alles löschen</button>
+        </div>
+        <p id="data-msg" class="msg" role="status" aria-live="polite"></p>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Widget</h2></header>
+        <p class="muted">Das Widget zeigt Abend, Tag und Wochenlimit. Als Kachel groß (mit Woche) oder klein (nur Abend). Es liest dieselben Daten, die auf diesem Gerät gespeichert sind.</p>
+        <div class="actions">
+          <a class="btn" href="widget.html?size=m" target="_blank" rel="noopener">Widget groß öffnen</a>
+          <a class="btn ghost" href="widget.html?size=s" target="_blank" rel="noopener">Widget klein öffnen</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <nav class="bottom" aria-label="Hauptnavigation">
+    <button type="button" data-tab="heute" aria-current="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V9l7-5 7 5v11"/><path d="M9.5 20v-6h5v6"/></svg>
+      <span>Heute</span>
+    </button>
+    <button type="button" data-tab="abende" aria-current="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>
+      <span>Abende</span>
+    </button>
+    <button id="fab" class="fab" type="button" aria-label="Getränk erfassen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" data-tab="auswertung" aria-current="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-6"/></svg>
+      <span>Auswertung</span>
+    </button>
+    <button type="button" data-tab="ziele" aria-current="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>
+      <span>Ziele</span>
+    </button>
+  </nav>
+
+  <!-- Formular: neues und bearbeitetes Getränk -->
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+    <form id="form" class="form" autocomplete="off" novalidate>
+      <header class="sheet-head">
+        <h2 id="sheet-title">Neues Getränk</h2>
+        <button id="sheet-close" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <input id="f-id" type="hidden">
+
+      <div class="grid-2">
+        <label class="field">
+          <span class="label">Abend</span>
+          <select id="f-session"></select>
+        </label>
+        <label class="field">
+          <span class="label">Vorlage</span>
+          <select id="custom-pick"></select>
+        </label>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label">Kategorie</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="category" value="Bier" checked><span>Bier</span></label>
+          <label class="chip"><input type="radio" name="category" value="Wein"><span>Wein</span></label>
+          <label class="chip"><input type="radio" name="category" value="Sekt"><span>Sekt</span></label>
+          <label class="chip"><input type="radio" name="category" value="Spirituose"><span>Spirituose</span></label>
+          <label class="chip"><input type="radio" name="category" value="Cider"><span>Cider</span></label>
+          <label class="chip"><input type="radio" name="category" value="Mischgetränk"><span>Mischgetränk</span></label>
+        </div>
+      </fieldset>
+
+      <div class="grid-2">
+        <fieldset class="field span-2">
+          <legend class="label">Schnellauswahl</legend>
+          <div id="katalog" class="katalog" role="group" aria-label="Getränke-Auswahl"></div>
+        </fieldset>
+        <label class="field span-2">
+          <span class="label">Name</span>
+          <input id="f-name" type="text" list="names-list" placeholder="z. B. Helles" maxlength="80">
+          <datalist id="names-list"></datalist>
+        </label>
+        <label class="field">
+          <span class="label">Marke / Brauerei</span>
+          <input id="f-brand" type="text" list="brands-list" maxlength="80">
+          <datalist id="brands-list"></datalist>
+        </label>
+        <label class="field">
+          <span class="label">Stil</span>
+          <input id="f-style" type="text" list="styles-list" maxlength="60">
+          <datalist id="styles-list"></datalist>
+        </label>
+        <label class="field">
+          <span class="label">% vol</span>
+          <input id="f-abv" type="text" inputmode="decimal" placeholder="5,0">
+        </label>
+        <label class="field">
+          <span class="label">Preis (€)</span>
+          <input id="f-price" type="text" inputmode="decimal" placeholder="optional">
+        </label>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label">Menge</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="volume" value="0.33 l"><span>0,33 l</span></label>
+          <label class="chip"><input type="radio" name="volume" value="0.5 l" checked><span>0,5 l</span></label>
+          <label class="chip"><input type="radio" name="volume" value="Glas"><span>Glas</span></label>
+          <label class="chip"><input type="radio" name="volume" value="Shot"><span>Shot</span></label>
+          <label class="chip"><input type="radio" name="volume" value="frei"><span>frei</span></label>
+          <label class="free-ml"><span class="sr">Menge in ml</span><input id="f-free" type="text" inputmode="numeric" placeholder="ml" disabled></label>
+        </div>
+      </fieldset>
+
+      <div class="grid-2">
+        <label class="field">
+          <span class="label">Ort</span>
+          <input id="f-place" type="text" list="places-list" maxlength="80">
+          <datalist id="places-list"></datalist>
+        </label>
+        <label class="field">
+          <span class="label">Zeitpunkt</span>
+          <input id="f-at" type="datetime-local">
+        </label>
+      </div>
+
+      <fieldset class="field">
+        <legend class="label">Sterne</legend>
+        <div class="chips stars">
+          <label class="chip"><input type="radio" name="rating" value="0" checked><span>–</span></label>
+          <label class="chip"><input type="radio" name="rating" value="1"><span>1</span></label>
+          <label class="chip"><input type="radio" name="rating" value="2"><span>2</span></label>
+          <label class="chip"><input type="radio" name="rating" value="3"><span>3</span></label>
+          <label class="chip"><input type="radio" name="rating" value="4"><span>4</span></label>
+          <label class="chip"><input type="radio" name="rating" value="5"><span>5</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <span class="label">Foto</span>
+        <div class="photo-row">
+          <img id="photo-preview" class="photo-preview" alt="Vorschau" hidden>
+          <label class="btn ghost file">Foto wählen<input id="f-photo" type="file" accept="image/*" hidden></label>
+          <button id="f-photo-clear" class="btn ghost" type="button" hidden>Foto entfernen</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="label">Notiz</span>
+        <textarea id="f-note" rows="2" maxlength="500"></textarea>
+      </label>
+
+      <label class="check">
+        <input id="f-blind" type="checkbox">
+        <span>Blindprobe: Name verbergen, bis der Abend aufgelöst wird</span>
+      </label>
+
+      <label class="check">
+        <input id="f-custom" type="checkbox">
+        <span>Als eigenes Getränk speichern</span>
+      </label>
+
+      <footer class="sheet-foot">
+        <p id="preview" class="preview" aria-live="polite"></p>
+        <button id="f-submit" type="submit" class="btn primary">Eintragen und anstoßen</button>
+      </footer>
+      <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <!-- Abend: Titel und Gäste -->
+  <dialog id="session-dialog" class="sheet small" aria-labelledby="sd-heading">
+    <form id="session-form" class="form" autocomplete="off">
+      <header class="sheet-head">
+        <h2 id="sd-heading">Abend bearbeiten</h2>
+        <button id="session-cancel" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <input id="sd-id" type="hidden">
+      <p id="sd-hint" class="muted"></p>
+      <label class="field">
+        <span class="label">Titel</span>
+        <input id="sd-title" type="text" maxlength="60" placeholder="z. B. Geburtstag bei Lena">
+      </label>
+      <label class="field">
+        <span class="label">Motto</span>
+        <select id="sd-motto">
+          <option value="">Kein Motto</option>
+          <option>Geburtstag</option>
+          <option>Sommerfest</option>
+          <option>Feierabend</option>
+          <option>Mädelsabend</option>
+          <option>Junggesellenabend</option>
+          <option>Grillabend</option>
+          <option>Silvester</option>
+          <option>Freundestreffen</option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">Playlist-Link (https)</span>
+        <input id="sd-playlist" type="url" maxlength="300" placeholder="https://…">
+      </label>
+      <label class="field">
+        <span class="label">Gäste</span>
+        <input id="sd-guests" type="text" maxlength="200" placeholder="Namen, durch Komma getrennt">
+      </label>
+      <footer class="sheet-foot">
+        <button type="submit" class="btn primary">Speichern</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Abend-Rückblick -->
+  <dialog id="recap-dialog" class="sheet" aria-labelledby="recap-title">
+    <div class="form">
+      <header class="sheet-head">
+        <h2 id="recap-title">Abend-Rückblick</h2>
+        <button id="recap-close" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <div id="recap-body" class="wr-body"></div>
+      <label class="check">
+        <input id="recap-places" type="checkbox">
+        <span>Orte im Bild zeigen</span>
+      </label>
+      <footer class="sheet-foot">
+        <button id="recap-save" class="btn primary" type="button">Als Bild speichern</button>
+      </footer>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

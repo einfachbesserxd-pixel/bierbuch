@@ -1,0 +1,609 @@
+// Reine Berechnungslogik für das Bierbuch. Keine DOM- oder Storage-Zugriffe.
+// Zeiträume (heute, Woche, Monat) werden in Ortszeit berechnet.
+
+export const ETHANOL_DENSITY_G_PER_ML = 0.789; // Dichte von Ethanol bei 20 °C
+export const STANDARD_DRINK_GRAMS = 10;        // ein Standardgetränk = 10 g reiner Alkohol
+export const SESSION_GAP_HOURS = 6;            // Pause, ab der ein neuer Abend beginnt
+export const VOLUME_PRESETS = { '0.33 l': 330, '0.5 l': 500, Glas: 200, Shot: 20 };
+export const CATEGORIES = ['Bier', 'Wein', 'Sekt', 'Spirituose', 'Cider', 'Mischgetränk'];
+
+function assertNonNegative(value, name) {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new RangeError(`${name} muss eine Zahl >= 0 sein`);
+  }
+}
+
+/** Gramm reiner Alkohol. ml in Millilitern, abv in Prozent vol. */
+export function pureAlcoholGrams(ml, abv) {
+  assertNonNegative(ml, 'ml');
+  assertNonNegative(abv, 'abv');
+  return ml * (abv / 100) * ETHANOL_DENSITY_G_PER_ML;
+}
+
+/** Standardgetränke (Schätzung). */
+export function standardDrinks(ml, abv) {
+  return pureAlcoholGrams(ml, abv) / STANDARD_DRINK_GRAMS;
+}
+
+/** Summen über eine Liste von Getränken. */
+export function totals(drinks) {
+  return drinks.reduce(
+    (acc, d) => ({
+      count: acc.count + 1,
+      ml: acc.ml + d.ml,
+      standard: acc.standard + standardDrinks(d.ml, d.abv),
+    }),
+    { count: 0, ml: 0, standard: 0 },
+  );
+}
+
+/** Gibt eine Liste von Fehlermeldungen zurück. Leer heißt gültig. */
+export function validateDrink(d) {
+  const errors = [];
+  if (!d.name || !String(d.name).trim()) errors.push('Name fehlt');
+  if (!CATEGORIES.includes(d.category)) errors.push('Kategorie unbekannt');
+  if (!(d.ml > 0)) errors.push('Menge muss größer 0 sein');
+  if (!(d.abv >= 0 && d.abv <= 80)) errors.push('Alkoholgehalt muss zwischen 0 und 80 % liegen');
+  if (d.rating != null && !(Number.isInteger(d.rating) && d.rating >= 1 && d.rating <= 5)) {
+    errors.push('Sterne müssen zwischen 1 und 5 liegen');
+  }
+  if (Number.isNaN(Date.parse(d.at))) errors.push('Zeitpunkt ungültig');
+  return errors;
+}
+
+/** Zeitraum als [from, to) in Millisekunden. period: 'today' | 'week' (Montag) | 'month'. */
+export function periodBounds(now, period) {
+  const n = new Date(now);
+  const y = n.getFullYear();
+  const m = n.getMonth();
+  const day = n.getDate();
+  let from;
+  let to;
+  if (period === 'today') {
+    from = new Date(y, m, day);
+    to = new Date(y, m, day + 1);
+  } else if (period === 'week') {
+    const offset = (n.getDay() + 6) % 7; // Montag = 0
+    from = new Date(y, m, day - offset);
+    to = new Date(y, m, day - offset + 7);
+  } else if (period === 'month') {
+    from = new Date(y, m, 1);
+    to = new Date(y, m + 1, 1);
+  } else {
+    throw new RangeError(`Unbekannter Zeitraum: ${period}`);
+  }
+  return { from: from.getTime(), to: to.getTime() };
+}
+
+/** Vormonat, aber nur bis zur gleichen Stelle wie jetzt (fairer Vergleich). */
+export function previousMonthComparable(now) {
+  const n = new Date(now);
+  const y = n.getFullYear();
+  const m = n.getMonth();
+  const prevStart = new Date(y, m - 1, 1).getTime();
+  const prevEnd = new Date(y, m, 1).getTime();
+  const elapsed = n.getTime() - new Date(y, m, 1).getTime();
+  return { from: prevStart, to: Math.min(prevStart + elapsed, prevEnd) };
+}
+
+export function inRange(drinks, { from, to }) {
+  return drinks.filter((d) => {
+    const t = Date.parse(d.at);
+    return t >= from && t < to;
+  });
+}
+
+const norm = (s) => String(s ?? '').trim().toLowerCase();
+
+/** Häufigster nicht-leerer Wert. Bei Gleichstand gewinnt der zuerst gesehene. */
+function topBy(items, keyFn) {
+  const counts = new Map();
+  for (const item of items) {
+    const key = String(keyFn(item) ?? '').trim();
+    if (!key) continue;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let best = null;
+  for (const [key, count] of counts) {
+    if (!best || count > best.count) best = { key, count };
+  }
+  return best;
+}
+
+/** Anzahl verschiedener Biere (Name + Marke, ohne Groß/Klein). */
+export function distinctBeerCount(drinks) {
+  const keys = drinks
+    .filter((d) => d.category === 'Bier')
+    .map((d) => `${norm(d.name)}|${norm(d.brand)}`);
+  return new Set(keys).size;
+}
+
+/** Übersicht für eine Liste von Getränken. */
+export function summarize(drinks) {
+  const rated = drinks.filter((d) => typeof d.rating === 'number');
+  return {
+    ...totals(drinks),
+    avgRating: rated.length ? rated.reduce((s, d) => s + d.rating, 0) / rated.length : null,
+    distinctBeers: distinctBeerCount(drinks),
+    favoriteStyle: topBy(drinks, (d) => d.style),
+    favoriteBrewery: topBy(drinks, (d) => d.brand),
+  };
+}
+
+/** Teilt Getränke in Abende. Ein neuer Abend beginnt nach mehr als gapHours Pause. */
+export function groupSessions(drinks, gapHours = SESSION_GAP_HOURS) {
+  const gap = gapHours * 3600_000;
+  const sorted = [...drinks].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  const groups = [];
+  let current = null;
+  let last = -Infinity;
+  for (const d of sorted) {
+    const t = Date.parse(d.at);
+    if (!current || t - last > gap) {
+      current = [];
+      groups.push(current);
+    }
+    current.push(d);
+    last = t;
+  }
+  return groups.map((list) => ({
+    start: Date.parse(list[0].at),
+    end: Date.parse(list[list.length - 1].at),
+    drinks: list,
+    places: [...new Set(list.map((d) => String(d.place ?? '').trim()).filter(Boolean))],
+    totals: totals(list),
+  }));
+}
+
+/** Entwurf für eine Wiederholung: gleiche Angaben, neuer Zeitpunkt, ohne Bewertung und Notiz. */
+export function repeatDraft(drink, nowIso) {
+  const { id, at, rating, note, ...rest } = drink;
+  return { ...rest, at: nowIso, rating: null, note: '' };
+}
+
+/** Die zuletzt konsumierten verschiedenen Getränke (Name, Marke, Menge, % gleich). */
+export function recentDistinct(drinks, limit = 4) {
+  const seen = new Set();
+  const out = [];
+  const newestFirst = [...drinks].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  for (const d of newestFirst) {
+    const key = [norm(d.name), norm(d.brand), d.ml, d.abv].join('|');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(d);
+    if (out.length === limit) break;
+  }
+  return out;
+}
+
+/** Der laufende Abend, falls der letzte Eintrag höchstens gapHours zurückliegt, sonst null. */
+export function activeSession(drinks, now, gapHours = SESSION_GAP_HOURS) {
+  const sessions = groupSessions(drinks, gapHours);
+  const last = sessions[sessions.length - 1];
+  if (!last) return null;
+  return now - last.end <= gapHours * 3600_000 ? last : null;
+}
+
+/** Minuten seit dem letzten Getränk, null ohne Einträge. */
+export function minutesSinceLast(drinks, now) {
+  if (!drinks.length) return null;
+  const last = Math.max(...drinks.map((d) => Date.parse(d.at)));
+  return Math.max(0, Math.round((now - last) / 60_000));
+}
+
+// ---- Version 2: Abend-IDs, Tagessummen, Wochenlimit, Abzeichen, CSV ----
+
+const HOUR_MS = 3600_000;
+
+/** Zusammenfassung einer Gruppe von Getränken, nach Zeit sortiert. */
+function summarizeGroup(id, list) {
+  const sorted = [...list].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return {
+    id,
+    start: Date.parse(sorted[0].at),
+    end: Date.parse(sorted[sorted.length - 1].at),
+    drinks: sorted,
+    places: [...new Set(sorted.map((d) => String(d.place ?? '').trim()).filter(Boolean))],
+    totals: totals(sorted),
+  };
+}
+
+/** Gruppiert nach gespeicherter Abend-ID (Feld session). Älteste zuerst. */
+export function groupBySession(drinks) {
+  const map = new Map();
+  for (const d of drinks) {
+    const key = d.session ?? '—';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(d);
+  }
+  return [...map].map(([id, list]) => summarizeGroup(id, list)).sort((a, b) => a.start - b.start);
+}
+
+/** Vergibt Abend-IDs an Getränke ohne ID, nach der Pausenregel. Gibt die Anzahl zurück. */
+export function assignLegacySessions(drinks) {
+  const missing = drinks.filter((d) => !d.session);
+  for (const g of groupSessions(missing)) {
+    const id = `s${g.start}`;
+    for (const d of g.drinks) d.session = id;
+  }
+  return missing.length;
+}
+
+/** Der aktuelle Abend, wenn der letzte Eintrag höchstens gapHours zurückliegt, sonst null. */
+export function currentSession(drinks, now, gapHours = SESSION_GAP_HOURS) {
+  const groups = groupBySession(drinks);
+  const last = groups[groups.length - 1];
+  return last && now - last.end <= gapHours * HOUR_MS ? last : null;
+}
+
+/** Abend-ID für einen neuen Eintrag: passt atMs in einen bestehenden Abend (innerhalb der Pause), dessen ID, sonst newId. */
+export function sessionIdForNew(drinks, atMs, newId, gapHours = SESSION_GAP_HOURS) {
+  const gap = gapHours * HOUR_MS;
+  const hit = groupBySession(drinks).find((g) => atMs >= g.start - gap && atMs <= g.end + gap);
+  return hit ? hit.id : newId;
+}
+
+/** Standardgetränke je Tag, die letzten `days` Tage, ältester zuerst, heute zuletzt. */
+export function dailyTotals(drinks, now, days = 7) {
+  const base = new Date(now);
+  const out = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const from = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i).getTime();
+    const to = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i + 1).getTime();
+    out.push({ from, ...totals(inRange(drinks, { from, to })) });
+  }
+  return out;
+}
+
+/** Fortschritt eines Wochenlimits in Standardgetränken (Woche ab Montag). */
+export function weekLimitStatus(drinks, limitStd, now) {
+  const used = totals(inRange(drinks, periodBounds(now, 'week'))).standard;
+  const ratio = limitStd > 0 ? used / limitStd : 0;
+  const level = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'near' : 'ok';
+  return { used, limit: limitStd, remaining: Math.max(0, limitStd - used), ratio, level };
+}
+
+export const BADGE_RULES = [
+  { id: 'first', label: 'Erster Eintrag', hint: 'Der Anfang ist gemacht', metric: 'count', need: 1 },
+  { id: 'variety', label: 'Vielfalt', hint: '10 verschiedene Biere', metric: 'distinctBeers', need: 10 },
+  { id: 'regular', label: 'Stammgast', hint: '5 Abende erfasst', metric: 'evenings', need: 5 },
+  { id: 'explorer', label: 'Entdecker', hint: '3 verschiedene Orte', metric: 'places', need: 3 },
+  { id: 'critic', label: 'Kritiker', hint: '20 Bewertungen vergeben', metric: 'rated', need: 20 },
+  { id: 'wishes', label: 'Wunscherfüller', hint: '3 Wünsche erledigt', metric: 'wishesDone', need: 3 },
+];
+
+export function badgeStats(drinks, wishesDone = 0) {
+  return {
+    count: drinks.length,
+    distinctBeers: distinctBeerCount(drinks),
+    evenings: groupSessions(drinks).length,
+    places: new Set(drinks.map((d) => norm(d.place)).filter(Boolean)).size,
+    rated: drinks.filter((d) => typeof d.rating === 'number').length,
+    wishesDone,
+  };
+}
+
+/** Alle Abzeichen mit Fortschritt. */
+export function badges(drinks, wishesDone = 0) {
+  const stats = badgeStats(drinks, wishesDone);
+  return BADGE_RULES.map((r) => ({
+    id: r.id,
+    label: r.label,
+    hint: r.hint,
+    need: r.need,
+    progress: Math.min(stats[r.metric], r.need),
+    earned: stats[r.metric] >= r.need,
+  }));
+}
+
+const CSV_COLUMNS = ['id', 'session', 'name', 'category', 'brand', 'style', 'abv', 'ml', 'price', 'place', 'at', 'rating', 'note'];
+
+function csvCell(v) {
+  const s = v == null ? '' : String(v);
+  return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** CSV mit Semikolon als Trenner (Excel-freundlich). */
+export function toCsv(drinks) {
+  const lines = [CSV_COLUMNS.join(';')];
+  for (const d of drinks) lines.push(CSV_COLUMNS.map((k) => csvCell(d[k])).join(';'));
+  return lines.join('\r\n');
+}
+
+/** Zerlegt CSV in Zeilen aus Zellen. Unterstützt Anführungszeichen und Zeilenumbrüche in Zellen. */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      quoted = true;
+    } else if (ch === ';') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell !== '' || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows.filter((r) => !(r.length === 1 && r[0] === ''));
+}
+
+/** Liest CSV aus toCsv in Getränke-Objekte. Ungeprüft: validateDrink muss danach laufen. */
+export function fromCsv(text) {
+  const rows = parseCsv(text.replace(/^\uFEFF/, ''));
+  if (rows.length < 2) return [];
+  const keys = rows[0].map((h) => h.trim());
+  const num = (v) => (v === '' ? NaN : Number(v.replace(',', '.')));
+  return rows.slice(1).map((r) => {
+    const o = Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()]));
+    return {
+      id: o.id || undefined,
+      session: o.session || undefined,
+      name: o.name,
+      category: o.category,
+      brand: o.brand,
+      style: o.style,
+      abv: num(o.abv),
+      ml: num(o.ml),
+      price: o.price === '' ? null : num(o.price),
+      place: o.place,
+      at: o.at,
+      rating: o.rating === '' ? null : Number(o.rating),
+      note: o.note,
+    };
+  });
+}
+
+/** Häufigster nicht-leerer Schlüssel. Bei Gleichstand gewinnt der zuerst gesehene. */
+function bestOf(items, keyFn) {
+  const counts = new Map();
+  for (const item of items) {
+    const raw = keyFn(item);
+    if (raw == null || raw === '') continue;
+    counts.set(raw, (counts.get(raw) ?? 0) + 1);
+  }
+  let best = null;
+  for (const [key, count] of counts) {
+    if (!best || count > best.count) best = { key, count };
+  }
+  return best;
+}
+
+/**
+ * Jahresrückblick für ein Kalenderjahr (Ortszeit).
+ * Entdeckungen: Biere, die in diesem Jahr zum ersten Mal getrunken wurden.
+ * Beste Bewertung: Stil mit mindestens zwei Bewertungen und höchstem Durchschnitt.
+ */
+export function yearSummary(drinks, year) {
+  const yearOf = (d) => new Date(Date.parse(d.at)).getFullYear();
+  const inYear = drinks.filter((d) => yearOf(d) === year);
+  const base = summarize(inYear);
+
+  let longest = null;
+  for (const g of groupSessions(inYear)) {
+    const durationMin = Math.round((g.end - g.start) / 60_000);
+    const better =
+      !longest || durationMin > longest.durationMin || (durationMin === longest.durationMin && g.drinks.length > longest.count);
+    if (better) longest = { start: g.start, durationMin, count: g.drinks.length, places: g.places };
+  }
+
+  const firstSeen = new Map();
+  for (const d of [...drinks].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+    if (d.category !== 'Bier') continue;
+    const key = `${norm(d.name)}|${norm(d.brand)}`;
+    if (!firstSeen.has(key)) firstSeen.set(key, d);
+  }
+  const discoveries = [...firstSeen.values()].filter((d) => yearOf(d) === year);
+
+  const byStyle = new Map();
+  for (const d of inYear) {
+    const style = String(d.style ?? '').trim();
+    if (typeof d.rating !== 'number' || !style) continue;
+    const e = byStyle.get(style) ?? { sum: 0, n: 0 };
+    e.sum += d.rating;
+    e.n += 1;
+    byStyle.set(style, e);
+  }
+  let bestStyle = null;
+  for (const [key, e] of byStyle) {
+    if (e.n < 2) continue;
+    const avg = e.sum / e.n;
+    if (!bestStyle || avg > bestStyle.avg) bestStyle = { key, avg, n: e.n };
+  }
+
+  const busiest = bestOf(inYear, (d) => new Date(Date.parse(d.at)).getMonth());
+
+  return {
+    year,
+    count: base.count,
+    ml: base.ml,
+    standard: base.standard,
+    avgRating: base.avgRating,
+    evenings: groupSessions(inYear).length,
+    favoriteStyle: base.favoriteStyle?.key ?? null,
+    favoriteBrewery: base.favoriteBrewery?.key ?? null,
+    favoritePlace: bestOf(inYear, (d) => String(d.place ?? '').trim()),
+    longestEvening: longest,
+    discoveries: { count: discoveries.length, names: discoveries.map((d) => d.name) },
+    bestStyle,
+    busiestMonth: busiest ? { month: busiest.key, count: busiest.count } : null,
+  };
+}
+
+/** Abend-Rückblick aus einer Abend-Gruppe (Ergebnis von groupBySession oder groupSessions). */
+export function sessionRecap(group) {
+  const durationMin = Math.round((group.end - group.start) / 60_000);
+  const rated = group.drinks.filter((d) => typeof d.rating === 'number');
+  const top = rated.reduce((b, d) => (!b || d.rating > b.rating ? d : b), null);
+  const s = summarize(group.drinks);
+  return {
+    start: group.start,
+    end: group.end,
+    durationMin,
+    count: group.totals.count,
+    ml: group.totals.ml,
+    standard: group.totals.standard,
+    places: group.places,
+    favoriteStyle: s.favoriteStyle?.key ?? null,
+    favoriteBrewery: s.favoriteBrewery?.key ?? null,
+    topRated: top ? { name: top.name, rating: top.rating } : null,
+    avgRating: s.avgRating,
+  };
+}
+
+/** Wochen-Rückblick für die Woche (Montag bis Sonntag), die refMs enthält, mit Vergleich zur Vorwoche. */
+export function weekRecap(drinks, refMs) {
+  const range = periodBounds(refMs, 'week');
+  const previous = periodBounds(range.from - 86400_000, 'week');
+  const list = inRange(drinks, range);
+  const t = totals(list);
+  const prevStandard = totals(inRange(drinks, previous)).standard;
+  const s = summarize(list);
+  const busiestDay = bestOf(list, (d) => new Date(Date.parse(d.at)).getDay());
+  return {
+    from: range.from,
+    to: range.to,
+    count: t.count,
+    ml: t.ml,
+    standard: t.standard,
+    evenings: groupSessions(list).length,
+    favoriteStyle: s.favoriteStyle?.key ?? null,
+    favoriteBrewery: s.favoriteBrewery?.key ?? null,
+    favoritePlace: bestOf(list, (d) => String(d.place ?? '').trim()),
+    avgRating: s.avgRating,
+    busiestDay: busiestDay ? { weekday: busiestDay.key, count: busiestDay.count } : null,
+    previousStandard: prevStandard,
+    diff: t.standard - prevStandard,
+  };
+}
+
+/** Aufgaben des Abend-Bingos. Die Reihenfolge entspricht den Feldern von bingoCard. */
+export const BINGO_TASKS = [
+  'Neuer Stil',
+  'Neue Brauerei',
+  'Drei Stile',
+  'Fünf Sterne',
+  'Zwei Orte',
+  'Wasser-Pause',
+  'Foto gemacht',
+  'Blindprobe',
+  'Notiz geschrieben',
+];
+
+/**
+ * Abend-Bingo: neun Aufgaben, die aus den Einträgen eines Abends abgeleitet werden.
+ * "Neu" heißt: Stil oder Brauerei kam in früheren Abenden nicht vor.
+ */
+export function bingoCard(drinks, sessionId, water = 0) {
+  const session = drinks.filter((d) => d.session === sessionId);
+  const startMs = session.length ? Math.min(...session.map((d) => Date.parse(d.at))) : Infinity;
+  const before = drinks.filter((d) => d.session !== sessionId && Date.parse(d.at) < startMs);
+
+  const seenStyles = new Set(before.map((d) => norm(d.style)).filter(Boolean));
+  const seenBrands = new Set(before.map((d) => norm(d.brand)).filter(Boolean));
+  const styles = new Set(session.map((d) => norm(d.style)).filter(Boolean));
+  const brands = new Set(session.map((d) => norm(d.brand)).filter(Boolean));
+  const places = new Set(session.map((d) => norm(d.place)).filter(Boolean));
+
+  const done = [
+    [...styles].some((s) => !seenStyles.has(s)),
+    [...brands].some((b) => !seenBrands.has(b)),
+    styles.size >= 3,
+    session.some((d) => d.rating === 5),
+    places.size >= 2,
+    water >= 1,
+    session.some((d) => d.photo),
+    session.some((d) => d.blind),
+    session.some((d) => String(d.note ?? '').trim() !== ''),
+  ];
+  return BINGO_TASKS.map((label, i) => ({ label, done: done[i] }));
+}
+
+/** Abend mit den meisten Einträgen. Bei Gleichstand gewinnt der neuere. */
+export function bestSession(sessions) {
+  let best = null;
+  for (const s of sessions) {
+    if (!best || s.totals.count >= best.totals.count) best = s;
+  }
+  return best;
+}
+
+/**
+ * Orte mit Zählung. Gespeicherte Orte ohne Einträge sind dabei (count 0).
+ * Namen werden ohne Groß-/Kleinschreibung zusammengefasst. Mit Standort: lat/lon, sonst undefined.
+ * Sortiert nach Anzahl Einträge, dann nach Name.
+ */
+export function placeStats(drinks, places) {
+  const key = (s) => String(s ?? '').trim().toLowerCase();
+  const map = new Map();
+  const entry = (name) => {
+    const k = key(name);
+    if (!map.has(k)) map.set(k, { name: String(name).trim(), lat: undefined, lon: undefined, count: 0, standard: 0, sessions: new Set() });
+    return map.get(k);
+  };
+  for (const p of places) {
+    if (!key(p.name)) continue;
+    const e = entry(p.name);
+    if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) { e.lat = p.lat; e.lon = p.lon; }
+  }
+  for (const d of drinks) {
+    if (!key(d.place)) continue;
+    const e = entry(d.place);
+    e.count += 1;
+    e.standard += standardDrinks(d.ml, d.abv);
+    if (d.session) e.sessions.add(d.session);
+  }
+  return [...map.values()]
+    .map((e) => ({ name: e.name, lat: e.lat, lon: e.lon, count: e.count, standard: e.standard, evenings: e.sessions.size }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
+}
+
+/**
+ * Legt Orte mit Koordinaten auf ein Rechteck. Keine Kartenkacheln: nur Lage zueinander.
+ * Breitengrad wird mit cos(Breite) gestreckt, damit Abstände stimmen. Norden liegt oben.
+ * Orte ohne Koordinaten werden weggelassen. Eine Mindestspanne verhindert Riesen-Zoom bei einem Ort.
+ */
+export function projectPoints(points, width, height, pad = 40) {
+  const valid = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  if (!valid.length) return [];
+  const lat0 = valid.reduce((s, p) => s + p.lat, 0) / valid.length;
+  const k = Math.cos((lat0 * Math.PI) / 180);
+  const xs = valid.map((p) => p.lon * k);
+  const ys = valid.map((p) => -p.lat);
+  const minX = Math.min(...xs), minY = Math.min(...ys);
+  const dataX = Math.max(...xs) - minX, dataY = Math.max(...ys) - minY;
+  const scale = Math.min(
+    (width - 2 * pad) / Math.max(dataX, 0.004),
+    (height - 2 * pad) / Math.max(dataY, 0.004),
+  );
+  const ox = (width - dataX * scale) / 2;
+  const oy = (height - dataY * scale) / 2;
+  return valid.map((p) => ({
+    ...p,
+    x: ox + (p.lon * k - minX) * scale,
+    y: oy + (-p.lat - minY) * scale,
+  }));
+}

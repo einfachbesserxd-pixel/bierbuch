@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1d1914">
+  <title>Bierbuch · Widget</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=Archivo:wdth,wght@90..100,400..800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #efe6d2; --card: #f8f2e3; --ink: #1d1914; --ink-2: #6e5f4b; --rule: #d6c7a6;
+      --malt: #d9962b; --on-malt: #1d1914; --hop: #4a7a33; --on-hop: #f8f2e3;
+      --rust: #b5452a; --stout: #1d1914; --on-stout: #efe6d2;
+      --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+      --grotesk: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --paper: #14110d; --card: #1f1a14; --ink: #efe3c8; --ink-2: #aa9a7e; --rule: #3c3228;
+      --malt: #e8a842; --on-malt: #14110d; --hop: #8fc46a; --on-hop: #14110d;
+      --rust: #e0715a; --stout: #0a0908; --on-stout: #efe3c8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --paper: #14110d; --card: #1f1a14; --ink: #efe3c8; --ink-2: #aa9a7e; --rule: #3c3228;
+        --malt: #e8a842; --on-malt: #14110d; --hop: #8fc46a; --on-hop: #14110d;
+        --rust: #e0715a; --stout: #0a0908; --on-stout: #efe3c8;
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--grotesk); }
+    body { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
+    .stack { width: min(360px, 100%); display: grid; gap: 10px; }
+
+    .w {
+      position: relative;
+      background: var(--card);
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 16px 16px 14px;
+      display: grid; gap: 6px;
+      box-shadow: 0 5px 0 var(--ink);
+      overflow: hidden;
+    }
+    .w::before {
+      content: ""; position: absolute; inset: 5px;
+      border: 1px solid var(--rule); border-radius: 4px; pointer-events: none;
+    }
+    .w.live { background: var(--malt); color: var(--on-malt); }
+    .w.live::before { border-color: rgba(29, 25, 20, 0.35); }
+    .tag {
+      justify-self: start;
+      display: inline-flex; align-items: center; gap: 7px;
+      background: var(--stout); color: var(--on-stout);
+      font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em;
+      padding: 4px 10px 4px 8px; border-radius: 999px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--hop); position: relative; }
+    .live .dot::after {
+      content: ""; position: absolute; inset: -5px; border-radius: 50%;
+      border: 2px solid var(--hop); animation: ping 1.6s ease-out infinite;
+    }
+    .title { font-family: var(--serif); font-weight: 700; font-size: 17px; margin: 2px 0 0; }
+    .num {
+      font-family: var(--serif); font-weight: 800;
+      font-size: 64px; line-height: 0.9; letter-spacing: -0.03em;
+      font-variant-numeric: lining-nums tabular-nums;
+      margin-top: 4px;
+    }
+    .unit { font-size: 13px; font-weight: 700; }
+    .est { font-weight: 500; opacity: 0.75; font-size: 11px; }
+    .sub { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .hint { font-size: 12px; font-weight: 700; margin: 0; }
+
+    .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+    .kicker {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-2);
+    }
+    .meter { height: 10px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--paper); overflow: hidden; }
+    .meter > i { display: block; height: 100%; background: var(--hop); border-radius: 999px; }
+    .meter.near > i { background: var(--malt); }
+    .meter.over > i { background: var(--rust); }
+    .week-text { font-size: 13px; font-variant-numeric: tabular-nums; margin: 4px 0 0; }
+    .week-text strong { font-family: var(--serif); font-size: 16px; font-weight: 800; }
+    .badge-next { font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin: 0; }
+    .badge-next strong { color: var(--ink); font-family: var(--serif); font-size: 14px; }
+    .foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--ink-2); }
+    .foot a { color: var(--ink); font-weight: 700; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+    @keyframes ping { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.2); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <main class="stack" id="widget" aria-live="polite">
+    <p class="sr">Bierbuch wird geladen …</p>
+  </main>
+
+  <script type="module">
+    import * as c from './src/calc.js';
+
+    const size = new URLSearchParams(location.search).get('size') === 's' ? 's' : 'm';
+    const theme = localStorage.getItem('bierbuch.theme');
+    if (theme) document.documentElement.dataset.theme = theme;
+
+    const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+    const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+    const nf2 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+    const fmtTime = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const fmtDay = new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+
+    /** Liest die Daten dieses Geräts, wie die App sie speichert (Version 2, sonst Version 1). */
+    function loadState() {
+      const empty = { drinks: [], wishes: [], sessionMeta: {}, challenge: null };
+      try {
+        const v2 = localStorage.getItem('bierbuch.v2');
+        if (v2) return { ...empty, ...JSON.parse(v2) };
+        const v1 = localStorage.getItem('bierbuch.v1');
+        if (v1) return { ...empty, drinks: JSON.parse(v1).drinks ?? [] };
+      } catch {
+        /* beschädigt: leer anzeigen */
+      }
+      return empty;
+    }
+
+    function agoLabel(min) {
+      if (min == null) return '';
+      if (min < 1) return 'gerade eben';
+      if (min < 60) return `vor ${min} Min`;
+      const h = Math.floor(min / 60);
+      const m = min % 60;
+      return `vor ${h} Std${m ? ` ${m} Min` : ''}`;
+    }
+
+    function render() {
+      const s = loadState();
+      const drinks = s.drinks;
+      c.assignLegacySessions(drinks); // ältere Einträge ohne Abend-ID einordnen
+      const now = Date.now();
+      const live = c.currentSession(drinks, now);
+      const wishesDone = (s.wishes ?? []).filter((w) => w.done).length;
+
+      const tonight = live
+        ? `
+          <div class="w live">
+            <span class="tag"><span class="dot"></span>Läuft seit ${fmtTime.format(live.start)} Uhr</span>
+            <p class="title">${esc(s.sessionMeta?.[live.id]?.title || fmtDay.format(live.start))}</p>
+            <div class="num">${nf2.format(live.totals.standard)}</div>
+            <div class="unit">Standardgetränke <span class="est">Schätzung</span></div>
+            <div class="sub">${nf0.format(live.totals.count)} Getränke · zuletzt ${agoLabel(c.minutesSinceLast(drinks, now))}</div>
+            ${c.minutesSinceLast(drinks, now) >= 60 ? '<p class="hint">Zeit für ein Glas Wasser.</p>' : ''}
+          </div>`
+        : `
+          <div class="w">
+            <span class="tag"><span class="dot"></span>Pause</span>
+            <p class="title">Noch kein Abend am Laufen.</p>
+            <div class="sub">Der nächste Eintrag startet einen neuen Abend.</div>
+          </div>`;
+
+      if (size === 's') {
+        document.getElementById('widget').innerHTML = tonight;
+        return;
+      }
+
+      const week = c.totals(c.inRange(drinks, c.periodBounds(now, 'week')));
+      let weekBlock;
+      if (s.challenge?.limitStd > 0) {
+        const st = c.weekLimitStatus(drinks, s.challenge.limitStd, now);
+        const pct = Math.min(100, Math.round(st.ratio * 100));
+        weekBlock = `
+          <div class="w">
+            <div class="kicker">Wochenlimit</div>
+            <div class="meter ${st.level}"><i style="width:${pct}%"></i></div>
+            <p class="week-text"><strong>${nf1.format(st.used)}</strong> von ${nf1.format(st.limit)} Standardgetränken · ${st.level === 'over' ? 'erreicht' : `noch ${nf1.format(st.remaining)} übrig`}</p>
+          </div>`;
+      } else {
+        weekBlock = `
+          <div class="w">
+            <div class="kicker">Diese Woche</div>
+            <p class="week-text"><strong>${nf1.format(week.standard)}</strong> Standardgetränke · ${nf0.format(week.count)} Getränke</p>
+          </div>`;
+      }
+
+      const next = c.badges(drinks, wishesDone).find((b) => !b.earned);
+      const badgeLine = next
+        ? `<p class="badge-next">Nächstes Abzeichen: <strong>${esc(next.label)}</strong>, ${nf0.format(next.progress)} von ${nf0.format(next.need)}</p>`
+        : '<p class="badge-next">Alle Abzeichen erreicht.</p>';
+
+      document.getElementById('widget').innerHTML = `
+        ${tonight}
+        ${weekBlock}
+        <div class="w">${badgeLine}</div>
+        <div class="foot"><span>Stand ${fmtTime.format(now)} Uhr</span><a href="index.html">Zur App</a></div>`;
+    }
+
+    render();
+    setInterval(render, 60_000);
+    addEventListener('storage', render);
+    addEventListener('focus', render);
+  </script>
+</body>
+</html>
