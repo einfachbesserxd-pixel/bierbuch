@@ -152,6 +152,11 @@
     <!-- ZIELE -->
     <section data-view="ziele" aria-label="Ziele" hidden>
       <article class="label-card">
+        <header class="card-head"><h2>Designs</h2><span class="kicker">Freischalten</span></header>
+        <div id="designs" class="designs"></div>
+        <p class="muted">Freigeschaltet wird durch Vielfalt: Orte, Biere, Abende und Bewertungen. Mengen zählen nicht.</p>
+      </article>
+      <article class="label-card">
         <header class="card-head"><h2>Wochenlimit</h2><span class="kicker">Standardgetränke</span></header>
         <form id="limit-form" class="inline-form" autocomplete="off">
           <label class="sr" for="limit-input">Wochenlimit in Standardgetränken</label>
@@ -290,6 +295,7 @@
           <input id="f-name" type="text" list="names-list" placeholder="z. B. Helles" maxlength="80">
           <datalist id="names-list"></datalist>
         </label>
+        <div class="scan-row span-2"><button id="scan-open" class="btn small ghost" type="button">Flasche scannen</button></div>
         <label class="field">
           <span class="label">Marke / Brauerei</span>
           <input id="f-brand" type="text" list="brands-list" maxlength="80">
@@ -379,6 +385,24 @@
   </dialog>
 
   <!-- Abend: Titel und Gäste -->
+  <dialog id="scan-dialog" class="sheet small" aria-labelledby="scan-heading">
+    <div class="form">
+      <header class="sheet-head">
+        <h2 id="scan-heading">Flasche scannen</h2>
+        <button id="scan-close" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <video id="scan-video" class="scan-video" playsinline muted hidden></video>
+      <p id="scan-status" class="muted" role="status"></p>
+      <label class="field">
+        <span class="label">Nummer unter dem Strichcode</span>
+        <input id="scan-code" type="text" inputmode="numeric" autocomplete="off" maxlength="14" placeholder="z. B. 4006381333931">
+      </label>
+      <footer class="sheet-foot">
+        <button id="scan-lookup" class="btn primary" type="button">Suchen</button>
+      </footer>
+    </div>
+  </dialog>
+
   <dialog id="session-dialog" class="sheet small" aria-labelledby="sd-heading">
     <form id="session-form" class="form" autocomplete="off">
       <header class="sheet-head">

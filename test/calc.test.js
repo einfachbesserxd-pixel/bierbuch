@@ -518,3 +518,50 @@ test('glassFill steigt linear bis zum Richtwert und bleibt dann voll', () => {
   assert.equal(c.glassFill(10), 1);
   near(c.glassFill(3, 6), 0.5);
 });
+
+test('isValidEan prüft Länge und Prüfziffer', () => {
+  assert.equal(c.isValidEan('4006381333931'), true);
+  assert.equal(c.isValidEan('4006381333932'), false);
+  assert.equal(c.isValidEan('123'), false);
+  assert.equal(c.isValidEan('40063813339X1'), false);
+  assert.equal(c.isValidEan(''), false);
+});
+
+test('parseQuantityMl liest gängige Mengenangaben', () => {
+  assert.equal(c.parseQuantityMl('0,5 l'), 500);
+  assert.equal(c.parseQuantityMl('0.33l'), 330);
+  assert.equal(c.parseQuantityMl('330 ml'), 330);
+  assert.equal(c.parseQuantityMl('50 cl'), 500);
+  assert.equal(c.parseQuantityMl('6 x 0,33 l'), 330);
+  assert.equal(c.parseQuantityMl(''), null);
+  assert.equal(c.parseQuantityMl(undefined), null);
+});
+
+test('categoryFromTags ordnet Produkt-Tags den Kategorien zu', () => {
+  assert.equal(c.categoryFromTags(['en:beers', 'en:pilsners']), 'Bier');
+  assert.equal(c.categoryFromTags(['en:wines', 'en:red-wines']), 'Wein');
+  assert.equal(c.categoryFromTags(['en:sparkling-wines']), 'Sekt');
+  assert.equal(c.categoryFromTags(['en:ciders']), 'Cider');
+  assert.equal(c.categoryFromTags(['en:whiskies']), 'Spirituose');
+  assert.equal(c.categoryFromTags(['en:snacks']), null);
+  assert.equal(c.categoryFromTags(), null);
+});
+
+test('parseOffProduct liefert nur sichere Felder', () => {
+  const r = c.parseOffProduct({ product_name: 'Helles', brands: 'Brauerei A, Brauerei B', categories_tags: ['en:beers'], quantity: '0,5 l' });
+  assert.deepEqual(r, { category: 'Bier', name: 'Helles', brand: 'Brauerei A', ml: 500 });
+  const leer = c.parseOffProduct({});
+  assert.equal(leer.name, undefined);
+  assert.equal(leer.ml, undefined);
+});
+
+test('designStatus: Standard ist frei, andere schalten sich durch Vielfalt frei', () => {
+  const s0 = c.designStatus([]);
+  assert.equal(s0.find((d) => d.id === 'standard').unlocked, true);
+  assert.equal(s0.find((d) => d.id === 'weizen').unlocked, false);
+  const orte = ['A', 'B', 'C'].map((p, i) => drink({ id: `o${i}`, place: p, name: ['Helles', 'Pils', 'Weizen'][i] }));
+  const s1 = c.designStatus(orte);
+  assert.equal(s1.find((d) => d.id === 'weizen').unlocked, true);
+  assert.equal(s1.find((d) => d.id === 'hopfen').value, 3);
+  assert.equal(s1.find((d) => d.id === 'hopfen').need, 10);
+});

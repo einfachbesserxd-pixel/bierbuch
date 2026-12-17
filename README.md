@@ -6,7 +6,7 @@ Alles läuft im Browser ohne Build-Schritt und ohne Abhängigkeiten. Die Daten l
 ## Starten
 
 ```bash
-npm test      # Berechnungslogik und Katalog, 53 Tests, Node 22
+npm test      # Berechnungslogik und Katalog, 60 Tests, Node 22
 npm start     # statischer Server auf http://localhost:8080
 ```
 
@@ -68,11 +68,15 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Mehr:** Orte verwalten und einen Standort setzen, eigene Getränke verwalten, Export und Import (JSON komplett, CSV für Tabellen mit Semikolon), alles löschen.
 - **Widget:** große Variante mit Abend, Wochenlimit und nächstem Abzeichen; kleine Variante nur mit Abend. Aktualisiert sich jede Minute und beim Zurückkehren in den Tab.
 - **Als App installieren:** Über den Browser auf den Home-Bildschirm legen. Die App startet dann im Vollbild mit eigenem Symbol. Das ist kein Widget.
+- **Bierglas:** Auf Heute füllt sich ein Glas mit jedem Standardgetränk (Richtwert 4). Ein- und ausschaltbar unter Mehr → Darstellung.
+- **Designs freischalten:** Unter Ziele wählbar. Standard ist frei. Weizen-Abend ab 3 Orten, Hopfengrün ab 10 verschiedenen Bieren, Stout ab 5 Abenden, Nachtlokal ab 15 Bewertungen. Eine Freischaltung erscheint als Hinweis. Die Wahl bleibt gespeichert.
+- **Flaschenscan:** Plus-Knopf → Scannen. Mit der Kamera liest die App einen EAN-Code (über BarcodeDetector, wenn der Browser es kann); sonst Nummer von Hand eingeben. Die Nummer geht an Open Food Facts, sonst nichts. Name, Marke, Kategorie und Menge werden übernommen. % vol bleibt leer und muss eingetragen werden, weil die Datenbank es nicht zuverlässig liefert.
+- **Installierbar:** Web-App-Manifest, Symbol auf dem Home-Bildschirm.
 - **Design:** Bieretikett-Karten mit innerer Linie, Serif für Zahlen und Titel, Gold als Akzent, Bottom-Navigation mit Plus-Knopf. Hell- und Dunkelmodus. Bottom-Sheets auf dem Handy, Animationen aus bei „reduzierte Bewegung“.
 
 ## Geprüft
 
-- 53 Unit-Tests für Berechnung und Katalog, grün.
+- 60 Unit-Tests für Berechnung, Katalog, EAN-Prüfziffer und Produktdaten, grün.
 - Ende-zu-Ende im Browser (Chromium): Erfassen über die Schnellauswahl, Abende, Blindprobe, Wasser-Zähler, Bingo, Motto und Playlist, Rückblicke, Ortskarte mit simuliertem Standort, Widget groß und klein.
 - Handy-Breite 360 und 390 px: kein horizontales Überlaufen, keine Fehler in der Konsole.
 - Dunkelmodus: Heute, Abend-Karte und Auswertung gesichtet.
@@ -86,6 +90,8 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Gäste als Personen:** Gäste sind Freitext pro Abend, nicht verknüpfbar.
 - **Party-Funktionen** wie gemeinsamer Abend mit Code, Anwesenheit der Gäste und Runden-Zähler sind nur als Ideen beschrieben.
 - **Challenges** außer dem Wochenlimit (z. B. Wasser-Ziele, Anzahl alkoholfreier Tage) fehlen.
+- **Flaschenscan** ist nur mit Test-Stubs geprüft. Die Kamera und die Open-Food-Facts-Antwort im echten Betrieb sind nicht getestet.
+- **Designs nach Stückzahl:** Freischaltung nach Vielfalt, nicht nach Anzahl Getränke, damit Menge nicht belohnt wird. Eine Freischaltung nach Anzahl ist möglich, wenn gewünscht.
 - **Datenschutz-Schalter** und Freigabe-Optionen fehlen; alles bleibt lokal.
 - **Barrierefreiheit** nur grob geprüft (Labels, Fokus, Kontraste). Kein Screenreader-Test.
 - **Home-Bildschirm-Widget** ist mit Web-Technik nicht möglich. Die App lässt sich als Symbol installieren, ein Widget braucht eine native App.

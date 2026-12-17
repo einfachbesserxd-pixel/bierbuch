@@ -701,3 +701,67 @@ export function glassFill(standard, ref = GLASS_REF) {
   if (!(standard > 0) || !(ref > 0)) return 0;
   return Math.min(1, standard / ref);
 }
+
+/** Strichcode-Nummer (EAN-8, UPC-A/EAN-12, EAN-13, EAN-14) mit Prüfziffer. */
+export function isValidEan(code) {
+  if (!/^(\d{8}|\d{12,14})$/.test(String(code ?? ''))) return false;
+  const digits = String(code).split('').map(Number);
+  const check = digits.pop();
+  let sum = 0;
+  digits.reverse().forEach((d, i) => { sum += d * (i % 2 === 0 ? 3 : 1); });
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+/** Menge aus Text wie „0,5 l“, „0.33l“, „330 ml“ oder „50 cl“ in Milliliter. Mehrfachpacks ergeben null. */
+export function parseQuantityMl(text) {
+  const m = String(text ?? '').toLowerCase().replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(ml|cl|l)\b/);
+  if (!m) return null;
+  const mult = m[2] === 'l' ? 1000 : m[2] === 'cl' ? 10 : 1;
+  const ml = Math.round(Number(m[1]) * mult);
+  return ml > 0 && ml <= 5000 ? ml : null;
+}
+
+/** Kategorie aus den Produkt-Tags der Datenbank. Unbekannt: null. */
+export function categoryFromTags(tags = []) {
+  const t = tags.map(String).join(' ').toLowerCase();
+  if (/sparkling|champagne|sekt|cremant|crémant/.test(t)) return 'Sekt';
+  if (/cider|cidre|apfelwein/.test(t)) return 'Cider';
+  if (/wine|wein/.test(t)) return 'Wein';
+  if (/whisk|gin|vodka|rum|spirit|brandy|tequila/.test(t)) return 'Spirituose';
+  if (/beer|bier/.test(t)) return 'Bier';
+  return null;
+}
+
+/** Vorschlag aus einem Produkt der Datenbank. Felder ohne sicheren Wert fehlen. */
+export function parseOffProduct(p = {}) {
+  const name = String(p.product_name ?? '').trim().slice(0, 80);
+  const brand = String(p.brands ?? '').split(',')[0].trim().slice(0, 80);
+  const out = { category: categoryFromTags(p.categories_tags ?? []) ?? undefined };
+  if (name) out.name = name;
+  if (brand) out.brand = brand;
+  const ml = parseQuantityMl(p.quantity);
+  if (ml) out.ml = ml;
+  return out;
+}
+
+/**
+ * Designs für das Bierbuch. Standard ist immer da, die übrigen werden durch Vielfalt freigeschaltet
+ * (Orte, Biere, Abende, Bewertungen), nicht durch Mengen.
+ */
+export const DESIGNS = [
+  { id: 'standard', name: 'Etikett Gold', swatch: '#c8922f', rule: null, hint: 'Von Anfang an dabei' },
+  { id: 'weizen', name: 'Weizen-Abend', swatch: '#e7a25a', rule: { metric: 'places', need: 3 }, hint: '3 verschiedene Orte besucht' },
+  { id: 'hopfen', name: 'Hopfengrün', swatch: '#7aa93c', rule: { metric: 'distinctBeers', need: 10 }, hint: '10 verschiedene Biere probiert' },
+  { id: 'stout', name: 'Stout', swatch: '#6b4a32', rule: { metric: 'evenings', need: 5 }, hint: '5 Abende erfasst' },
+  { id: 'nacht', name: 'Nachtlokal', swatch: '#2f6f74', rule: { metric: 'rated', need: 15 }, hint: '15 Getränke bewertet' },
+];
+
+/** Status aller Designs: freigeschaltet, Fortschritt (gedeckelt) und Ziel. */
+export function designStatus(drinks, wishesDone = 0) {
+  const stats = badgeStats(drinks, wishesDone);
+  return DESIGNS.map((d) => {
+    if (!d.rule) return { ...d, unlocked: true, value: 0, need: 0 };
+    const raw = stats[d.rule.metric] ?? 0;
+    return { ...d, unlocked: raw >= d.rule.need, value: Math.min(raw, d.rule.need), need: d.rule.need };
+  });
+}

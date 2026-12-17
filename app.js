@@ -40,7 +40,7 @@ const agoLabel = (min) => {
 
 // ---------- Speicher ----------
 
-const emptyState = () => ({ drinks: [], customs: [], places: [], wishes: [], sessionMeta: {}, challenge: null });
+const emptyState = () => ({ drinks: [], customs: [], places: [], wishes: [], sessionMeta: {}, challenge: null, design: 'standard', unlockedDesigns: [] });
 let recovered = false; // true, wenn beschädigte Daten gesichert wurden
 
 function load() {
@@ -93,6 +93,7 @@ const pending = { photo: '', wishId: null };
 const root = document.documentElement;
 const storedTheme = localStorage.getItem(THEME_KEY);
 if (storedTheme) root.dataset.theme = storedTheme;
+applyDesign(); // gewähltes Design sofort setzen, nicht erst beim ersten Aktualisieren
 $('#theme').addEventListener('click', () => {
   const systemDark = matchMedia('(prefers-color-scheme: dark)').matches;
   const current = root.dataset.theme ?? (systemDark ? 'dark' : 'light');
@@ -106,7 +107,7 @@ const VIEWS = {
   heute: () => { renderHero(); renderBingo(); renderQuick(); renderLimitMini(); },
   abende: renderSessions,
   auswertung: () => { renderOverview(); renderMap(); renderWrapped(); renderWeek(); },
-  ziele: renderGoals,
+  ziele: () => { renderGoals(); renderDesigns(); },
   mehr: renderMore,
 };
 let currentView = 'heute';
@@ -121,6 +122,8 @@ function showView(name) {
 
 /** Alles neu zeichnen nach einer Datenänderung. */
 function refresh() {
+  checkDesigns();
+  applyDesign();
   renderHero();
   renderQuick();
   renderLimitMini();
@@ -1410,6 +1413,14 @@ document.addEventListener('click', (e) => {
     refresh();
     return undefined;
   }
+  if ((el = hit('[data-design]'))) {
+    if (el.disabled) return undefined;
+    state.design = el.dataset.design;
+    save();
+    applyDesign();
+    renderDesigns();
+    return undefined;
+  }
   if ((el = hit('[data-place-geo]'))) {
     setPlaceLocation(el.dataset.placeGeo);
     return undefined;
@@ -1450,3 +1461,137 @@ if (c.assignLegacySessions(state.drinks)) save();
 renderLists();
 showView('heute');
 setInterval(() => { if (currentView === 'heute') renderHero(); }, 30_000);
+
+// ---------- Designs: durch Vielfalt freischalten ----------
+
+function applyDesign() {
+  const d = state.design;
+  if (d && d !== 'standard') root.dataset.design = d;
+  else delete root.dataset.design;
+}
+
+function checkDesigns() {
+  const done = state.wishes.filter((w) => w.done).length;
+  const fresh = c.designStatus(state.drinks, done)
+    .filter((d) => d.rule && d.unlocked && !state.unlockedDesigns.includes(d.id));
+  if (!fresh.length) return;
+  state.unlockedDesigns.push(...fresh.map((d) => d.id));
+  save();
+  toast('Neues Design freigeschaltet', fresh.map((d) => d.name).join(', '), true);
+}
+
+function renderDesigns() {
+  const done = state.wishes.filter((w) => w.done).length;
+  const active = state.design || 'standard';
+  $('#designs').innerHTML = c.designStatus(state.drinks, done).map((d) => {
+    const pct = d.need ? Math.round((d.value / d.need) * 100) : 100;
+    const status = d.unlocked
+      ? `<span class="dmeta">${d.id === active ? 'Aktiv' : 'Tippen zum Wählen'}</span>`
+      : `<span class="meter slim"><span class="meter-bar" style="width:${pct}%"></span></span>
+         <span class="dmeta">${esc(d.hint)}: ${nf0.format(d.value)} von ${nf0.format(d.need)}</span>`;
+    return `<button type="button" class="design" data-design="${esc(d.id)}" aria-pressed="${d.id === active}" ${d.unlocked ? '' : 'disabled'}>
+      <span class="swatch" style="background:${d.swatch}"></span>
+      <strong>${esc(d.name)}</strong>
+      ${status}
+    </button>`;
+  }).join('');
+}
+
+// ---------- Flasche scannen ----------
+
+let scanStream = null;
+let scanTimer = null;
+
+const setScanStatus = (text) => { $('#scan-status').textContent = text; };
+
+function stopScan() {
+  clearInterval(scanTimer);
+  scanTimer = null;
+  scanStream?.getTracks().forEach((t) => t.stop());
+  scanStream = null;
+  $('#scan-video').srcObject = null;
+}
+
+async function startScan() {
+  const dlg = $('#scan-dialog');
+  const video = $('#scan-video');
+  $('#scan-code').value = '';
+  setScanStatus('');
+  video.hidden = true;
+  if (!dlg.open) dlg.showModal();
+  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
+    setScanStatus('Die Kamera-Erkennung ist in diesem Browser nicht verfügbar. Gib die Nummer unter dem Strichcode ein.');
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    video.srcObject = scanStream;
+    video.hidden = false;
+    await video.play();
+    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+    setScanStatus('Halte den Strichcode ruhig ins Bild.');
+    scanTimer = setInterval(async () => {
+      if (video.readyState < 2) return;
+      try {
+        const found = await detector.detect(video);
+        const code = found.map((f) => f.rawValue).find((v) => c.isValidEan(v));
+        if (code) {
+          stopScan();
+          lookupCode(code);
+        }
+      } catch {
+        /* einzelner Erkennungsfehler: weiter suchen */
+      }
+    }, 400);
+  } catch {
+    video.hidden = true;
+    setScanStatus('Keine Kamera-Freigabe. Gib die Nummer unter dem Strichcode ein.');
+  }
+}
+
+async function lookupCode(code) {
+  setScanStatus('Suche Produkt …');
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    // Nur die Strichcode-Nummer wird gesendet, sonst nichts.
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,brands,categories_tags,quantity`, { signal: ctrl.signal });
+    const data = await res.json();
+    if (data.status !== 1 || !data.product) {
+      setScanStatus('Produkt nicht gefunden. Du kannst die Angaben von Hand eintragen.');
+      return;
+    }
+    applyScan(c.parseOffProduct(data.product));
+    $('#scan-dialog').close();
+  } catch {
+    setScanStatus('Keine Verbindung zur Produktdatenbank. Trage die Angaben von Hand ein.');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function applyScan(p) {
+  if (p.name) $('#f-name').value = p.name;
+  if (p.brand) $('#f-brand').value = p.brand;
+  if (p.category) setRadio('category', p.category);
+  if (p.ml) {
+    const preset = Object.entries(c.VOLUME_PRESETS).find(([, v]) => v === p.ml);
+    if (preset) setRadio('volume', preset[0]);
+    else { setRadio('volume', 'frei'); $('#f-free').value = String(p.ml); }
+  }
+  updatePreview();
+  toast('Produkt übernommen', 'Prüfe Stil und % vol. Die Datenbank kennt den Alkoholgehalt oft nicht.', false);
+}
+
+$('#scan-open').addEventListener('click', startScan);
+$('#scan-close').addEventListener('click', () => $('#scan-dialog').close());
+$('#scan-dialog').addEventListener('close', stopScan);
+$('#scan-lookup').addEventListener('click', () => {
+  const code = $('#scan-code').value.replace(/\s/g, '');
+  if (!c.isValidEan(code)) {
+    setScanStatus('Die Nummer muss 8, 12, 13 oder 14 Ziffern haben, und die Prüfziffer muss stimmen.');
+    return;
+  }
+  stopScan();
+  lookupCode(code);
+});

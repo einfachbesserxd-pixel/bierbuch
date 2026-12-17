@@ -931,3 +931,26 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
 .glass-fill { transform: scaleY(var(--fill, 0)); }
 @keyframes glass-rise { from { transform: scaleY(0); } to { transform: scaleY(var(--fill, 0)); } }
 .glass-cap { margin: 0; max-width: 92px; text-align: center; font-size: 11px; font-weight: 700; line-height: 1.25; color: var(--on-malt); }
+
+/* Flasche scannen */
+.scan-row { display: flex; }
+.scan-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border: 1.5px solid var(--ink); border-radius: 8px; }
+
+/* Designs */
+.designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.design {
+  display: grid; gap: 6px; align-content: start; text-align: left;
+  padding: 10px; border: 1.5px solid var(--ink); border-radius: 6px;
+  background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
+}
+.design[aria-pressed="true"] { outline: 3px solid var(--malt); outline-offset: 2px; }
+.design:disabled { opacity: 0.6; cursor: default; }
+.design .swatch { height: 34px; border: 1px solid var(--ink); border-radius: 4px; }
+.design strong { font-family: var(--serif); font-size: 15px; }
+.design .meter { margin: 2px 0 0; }
+
+/* Designs: setzen nur die Akzentfarben, Flächen und Schrift bleiben. Stehen am Ende, damit sie gewinnen. */
+:root[data-design="weizen"] { --malt: #e7a25a; --malt-deep: #b8702c; --on-malt: #1d1914; }
+:root[data-design="hopfen"] { --malt: #7aa93c; --malt-deep: #5b8428; --on-malt: #10170b; }
+:root[data-design="stout"]  { --malt: #6b4a32; --malt-deep: #4a3120; --on-malt: #f6ecd6; }
+:root[data-design="nacht"]  { --malt: #2f6f74; --malt-deep: #1f4f53; --on-malt: #f2efe6; }
