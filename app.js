@@ -1471,8 +1471,7 @@ function applyDesign() {
 }
 
 function checkDesigns() {
-  const done = state.wishes.filter((w) => w.done).length;
-  const fresh = c.designStatus(state.drinks, done)
+  const fresh = c.designStatus(state.drinks)
     .filter((d) => d.rule && d.unlocked && !state.unlockedDesigns.includes(d.id));
   if (!fresh.length) return;
   state.unlockedDesigns.push(...fresh.map((d) => d.id));
@@ -1481,9 +1480,8 @@ function checkDesigns() {
 }
 
 function renderDesigns() {
-  const done = state.wishes.filter((w) => w.done).length;
   const active = state.design || 'standard';
-  $('#designs').innerHTML = c.designStatus(state.drinks, done).map((d) => {
+  $('#designs').innerHTML = c.designStatus(state.drinks).map((d) => {
     const pct = d.need ? Math.round((d.value / d.need) * 100) : 100;
     const status = d.unlocked
       ? `<span class="dmeta">${d.id === active ? 'Aktiv' : 'Tippen zum Wählen'}</span>`

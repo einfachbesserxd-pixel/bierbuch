@@ -555,13 +555,16 @@ test('parseOffProduct liefert nur sichere Felder', () => {
   assert.equal(leer.ml, undefined);
 });
 
-test('designStatus: Standard ist frei, andere schalten sich durch Vielfalt frei', () => {
+test('designStatus: Standard ist frei, andere schalten sich nach Anzahl Getränke frei', () => {
   const s0 = c.designStatus([]);
   assert.equal(s0.find((d) => d.id === 'standard').unlocked, true);
   assert.equal(s0.find((d) => d.id === 'weizen').unlocked, false);
-  const orte = ['A', 'B', 'C'].map((p, i) => drink({ id: `o${i}`, place: p, name: ['Helles', 'Pils', 'Weizen'][i] }));
-  const s1 = c.designStatus(orte);
+  const neun = Array.from({ length: 9 }, (_, i) => drink({ id: `n${i}`, name: `Bier ${i}` }));
+  assert.equal(c.designStatus(neun).find((d) => d.id === 'weizen').unlocked, false);
+  const zehn = [...neun, drink({ id: 'n9', name: 'Bier 9' })];
+  const s1 = c.designStatus(zehn);
   assert.equal(s1.find((d) => d.id === 'weizen').unlocked, true);
-  assert.equal(s1.find((d) => d.id === 'hopfen').value, 3);
-  assert.equal(s1.find((d) => d.id === 'hopfen').need, 10);
+  assert.equal(s1.find((d) => d.id === 'hopfen').value, 10);
+  assert.equal(s1.find((d) => d.id === 'hopfen').need, 25);
+  assert.equal(s1.find((d) => d.id === 'nacht').unlocked, false);
 });

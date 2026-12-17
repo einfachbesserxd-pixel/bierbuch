@@ -750,18 +750,17 @@ export function parseOffProduct(p = {}) {
  */
 export const DESIGNS = [
   { id: 'standard', name: 'Etikett Gold', swatch: '#c8922f', rule: null, hint: 'Von Anfang an dabei' },
-  { id: 'weizen', name: 'Weizen-Abend', swatch: '#e7a25a', rule: { metric: 'places', need: 3 }, hint: '3 verschiedene Orte besucht' },
-  { id: 'hopfen', name: 'Hopfengrün', swatch: '#7aa93c', rule: { metric: 'distinctBeers', need: 10 }, hint: '10 verschiedene Biere probiert' },
-  { id: 'stout', name: 'Stout', swatch: '#6b4a32', rule: { metric: 'evenings', need: 5 }, hint: '5 Abende erfasst' },
-  { id: 'nacht', name: 'Nachtlokal', swatch: '#2f6f74', rule: { metric: 'rated', need: 15 }, hint: '15 Getränke bewertet' },
+  { id: 'weizen', name: 'Weizen-Abend', swatch: '#e7a25a', rule: { metric: 'drinks', need: 10 }, hint: '10 Getränke erfasst' },
+  { id: 'hopfen', name: 'Hopfengrün', swatch: '#7aa93c', rule: { metric: 'drinks', need: 25 }, hint: '25 Getränke erfasst' },
+  { id: 'stout', name: 'Stout', swatch: '#6b4a32', rule: { metric: 'drinks', need: 50 }, hint: '50 Getränke erfasst' },
+  { id: 'nacht', name: 'Nachtlokal', swatch: '#2f6f74', rule: { metric: 'drinks', need: 100 }, hint: '100 Getränke erfasst' },
 ];
 
 /** Status aller Designs: freigeschaltet, Fortschritt (gedeckelt) und Ziel. */
-export function designStatus(drinks, wishesDone = 0) {
-  const stats = badgeStats(drinks, wishesDone);
+export function designStatus(drinks) {
   return DESIGNS.map((d) => {
     if (!d.rule) return { ...d, unlocked: true, value: 0, need: 0 };
-    const raw = stats[d.rule.metric] ?? 0;
+    const raw = drinks.length;
     return { ...d, unlocked: raw >= d.rule.need, value: Math.min(raw, d.rule.need), need: d.rule.need };
   });
 }

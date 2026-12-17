@@ -69,7 +69,7 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Widget:** große Variante mit Abend, Wochenlimit und nächstem Abzeichen; kleine Variante nur mit Abend. Aktualisiert sich jede Minute und beim Zurückkehren in den Tab.
 - **Als App installieren:** Über den Browser auf den Home-Bildschirm legen. Die App startet dann im Vollbild mit eigenem Symbol. Das ist kein Widget.
 - **Bierglas:** Auf Heute füllt sich ein Glas mit jedem Standardgetränk (Richtwert 4). Ein- und ausschaltbar unter Mehr → Darstellung.
-- **Designs freischalten:** Unter Ziele wählbar. Standard ist frei. Weizen-Abend ab 3 Orten, Hopfengrün ab 10 verschiedenen Bieren, Stout ab 5 Abenden, Nachtlokal ab 15 Bewertungen. Eine Freischaltung erscheint als Hinweis. Die Wahl bleibt gespeichert.
+- **Designs freischalten:** Unter Ziele wählbar. Standard ist frei. Freischaltung nach Anzahl erfasster Getränke: Weizen-Abend ab 10, Hopfengrün ab 25, Stout ab 50, Nachtlokal ab 100. Eine Freischaltung erscheint als Hinweis. Die Wahl bleibt gespeichert.
 - **Flaschenscan:** Plus-Knopf → Scannen. Mit der Kamera liest die App einen EAN-Code (über BarcodeDetector, wenn der Browser es kann); sonst Nummer von Hand eingeben. Die Nummer geht an Open Food Facts, sonst nichts. Name, Marke, Kategorie und Menge werden übernommen. % vol bleibt leer und muss eingetragen werden, weil die Datenbank es nicht zuverlässig liefert.
 - **Installierbar:** Web-App-Manifest, Symbol auf dem Home-Bildschirm.
 - **Design:** Bieretikett-Karten mit innerer Linie, Serif für Zahlen und Titel, Gold als Akzent, Bottom-Navigation mit Plus-Knopf. Hell- und Dunkelmodus. Bottom-Sheets auf dem Handy, Animationen aus bei „reduzierte Bewegung“.
@@ -91,7 +91,6 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Party-Funktionen** wie gemeinsamer Abend mit Code, Anwesenheit der Gäste und Runden-Zähler sind nur als Ideen beschrieben.
 - **Challenges** außer dem Wochenlimit (z. B. Wasser-Ziele, Anzahl alkoholfreier Tage) fehlen.
 - **Flaschenscan** ist nur mit Test-Stubs geprüft. Die Kamera und die Open-Food-Facts-Antwort im echten Betrieb sind nicht getestet.
-- **Designs nach Stückzahl:** Freischaltung nach Vielfalt, nicht nach Anzahl Getränke, damit Menge nicht belohnt wird. Eine Freischaltung nach Anzahl ist möglich, wenn gewünscht.
 - **Datenschutz-Schalter** und Freigabe-Optionen fehlen; alles bleibt lokal.
 - **Barrierefreiheit** nur grob geprüft (Labels, Fokus, Kontraste). Kein Screenreader-Test.
 - **Home-Bildschirm-Widget** ist mit Web-Technik nicht möglich. Die App lässt sich als Symbol installieren, ein Widget braucht eine native App.
