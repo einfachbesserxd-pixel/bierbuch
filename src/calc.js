@@ -692,3 +692,12 @@ export function mapView(points, width, height, pad = 40) {
 export function isSafePlaylist(url) {
   return typeof url === 'string' && url.length <= 300 && /^https:\/\/\S+$/.test(url);
 }
+
+/** Richtwert für das Bierglas auf der Heute-Seite, in Standardgetränken. Kein Ziel, nur Anzeige. */
+export const GLASS_REF = 4;
+
+/** Füllstand 0 bis 1 für das Glas. Ab dem Richtwert bleibt es voll und wird nicht größer. */
+export function glassFill(standard, ref = GLASS_REF) {
+  if (!(standard > 0) || !(ref > 0)) return 0;
+  return Math.min(1, standard / ref);
+}

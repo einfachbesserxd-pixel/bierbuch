@@ -171,6 +171,30 @@ function confetti(count = 34) {
 
 // ---------- Heute ----------
 
+// Bierglas: füllt sich mit den Standardgetränken des Abends bis zum Richtwert. Reines Gimmick.
+const GLASS_KEY = 'bierbuch.glass';
+const GLASS_PATH = 'M16 10 H64 L58 104 Q57.5 108 53 108 H27 Q22.5 108 22 104 Z';
+const glassOn = () => localStorage.getItem(GLASS_KEY) !== '0';
+
+$('#glass-toggle').checked = glassOn();
+$('#glass-toggle').addEventListener('change', (e) => {
+  localStorage.setItem(GLASS_KEY, e.target.checked ? '1' : '0');
+  refresh();
+});
+
+function glassMarkup(standard) {
+  const fill = c.glassFill(standard);
+  const note = fill >= 1 ? 'Richtwert erreicht. Pause und Wasser.' : `Richtwert ${c.GLASS_REF} Standardgetränke`;
+  return `<div class="glass-wrap">
+    <svg class="glass" viewBox="0 0 80 112" role="img" aria-label="${esc(note)}" style="--fill:${fill.toFixed(3)}">
+      <defs><clipPath id="glass-clip"><path d="${GLASS_PATH}"/></clipPath></defs>
+      <g clip-path="url(#glass-clip)"><g class="glass-fill"><rect class="glass-beer" x="0" y="10" width="80" height="98"/><rect class="glass-foam" x="0" y="10" width="80" height="7"/></g></g>
+      <path class="glass-body" d="${GLASS_PATH}"/>
+    </svg>
+    <p class="glass-cap">${esc(note)}</p>
+  </div>`;
+}
+
 function renderHero() {
   const now = Date.now();
   const hero = $('#hero');
@@ -190,8 +214,13 @@ function renderHero() {
   hero.innerHTML = `
     <span class="tag live"><span class="dot"></span>Läuft seit ${fmtTime.format(live.start)} Uhr</span>
     <p class="hero-title">${esc(sessionTitle(live))}</p>
-    <p class="hero-num${pulseNext ? ' pulse' : ''}">${nf2.format(live.totals.standard)}</p>
-    <p class="hero-unit">Standardgetränke <span class="est">Schätzung</span></p>
+    <div class="hero-row">
+      <div>
+        <p class="hero-num${pulseNext ? ' pulse' : ''}">${nf2.format(live.totals.standard)}</p>
+        <p class="hero-unit">Standardgetränke <span class="est">Schätzung</span></p>
+      </div>
+      ${glassOn() ? glassMarkup(live.totals.standard) : ''}
+    </div>
     <p class="hero-sub">${nf0.format(live.totals.count)} Getränke · zuletzt ${agoLabel(since)}${live.places.length ? ` · ${esc(live.places.join(', '))}` : ''}</p>
     ${since >= 60 ? '<p class="hint">Zeit für ein Glas Wasser.</p>' : ''}
     <div class="water-row">

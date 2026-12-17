@@ -25,19 +25,19 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #14110d;
-  --card: #1f1a14;
-  --ink: #efe3c8;
-  --ink-2: #aa9a7e;
-  --rule: #3c3228;
-  --malt: #e8a842;
-  --malt-deep: #d9962b;
-  --on-malt: #14110d;
-  --hop: #8fc46a;
-  --on-hop: #14110d;
-  --rust: #e0715a;
-  --stout: #0a0908;
-  --on-stout: #efe3c8;
+  --paper: #110d09;
+  --card: #1c1611;
+  --ink: #f2e6cb;
+  --ink-2: #b1a085;
+  --rule: #3d3024;
+  --malt: #eba844;
+  --malt-deep: #c98a2a;
+  --on-malt: #120e09;
+  --hop: #9ccc72;
+  --on-hop: #120e09;
+  --rust: #e8795f;
+  --stout: #070605;
+  --on-stout: #f2e6cb;
   --shadow: #000;
   --dot: #2e261e;
 }
@@ -45,19 +45,19 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --paper: #14110d;
-    --card: #1f1a14;
-    --ink: #efe3c8;
-    --ink-2: #aa9a7e;
-    --rule: #3c3228;
-    --malt: #e8a842;
-    --malt-deep: #d9962b;
-    --on-malt: #14110d;
-    --hop: #8fc46a;
-    --on-hop: #14110d;
-    --rust: #e0715a;
-    --stout: #0a0908;
-    --on-stout: #efe3c8;
+    --paper: #110d09;
+    --card: #1c1611;
+    --ink: #f2e6cb;
+    --ink-2: #b1a085;
+    --rule: #3d3024;
+    --malt: #eba844;
+    --malt-deep: #c98a2a;
+    --on-malt: #120e09;
+    --hop: #9ccc72;
+    --on-hop: #120e09;
+    --rust: #e8795f;
+    --stout: #070605;
+    --on-stout: #f2e6cb;
     --shadow: #000;
     --dot: #2e261e;
   }
@@ -919,3 +919,15 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
 /* Einstieg in der leeren Heute-Ansicht und Hinweise über die ganze Breite */
 .hero .btn { margin-top: 18px; }
 .quick > .muted { grid-column: 1 / -1; margin: 0; }
+
+/* Bierglas auf der Heute-Ansicht */
+.hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.glass-wrap { display: grid; justify-items: center; gap: 6px; flex: none; }
+.glass { width: 62px; height: auto; overflow: visible; }
+.glass-body { fill: var(--card); fill-opacity: 0.25; stroke: var(--ink); stroke-width: 2.5; stroke-linejoin: round; }
+.glass-beer { fill: var(--stout); fill-opacity: 0.88; }
+.glass-foam { fill: var(--paper); fill-opacity: 0.92; }
+.glass-fill { transform-box: fill-box; transform-origin: 50% 100%; animation: glass-rise 0.9s var(--pop) both; }
+.glass-fill { transform: scaleY(var(--fill, 0)); }
+@keyframes glass-rise { from { transform: scaleY(0); } to { transform: scaleY(var(--fill, 0)); } }
+.glass-cap { margin: 0; max-width: 92px; text-align: center; font-size: 11px; font-weight: 700; line-height: 1.25; color: var(--on-malt); }

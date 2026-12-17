@@ -508,3 +508,13 @@ test('isSafePlaylist lässt nur https-Links zu', () => {
   assert.equal(c.isSafePlaylist(undefined), false);
   assert.equal(c.isSafePlaylist('https://' + 'a'.repeat(300)), false);
 });
+
+test('glassFill steigt linear bis zum Richtwert und bleibt dann voll', () => {
+  assert.equal(c.glassFill(0), 0);
+  assert.equal(c.glassFill(-1), 0);
+  assert.equal(c.glassFill(NaN), 0);
+  near(c.glassFill(2), 0.5);
+  assert.equal(c.glassFill(c.GLASS_REF), 1);
+  assert.equal(c.glassFill(10), 1);
+  near(c.glassFill(3, 6), 0.5);
+});
