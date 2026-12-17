@@ -41,6 +41,7 @@ const agoLabel = (min) => {
 // ---------- Speicher ----------
 
 const emptyState = () => ({ drinks: [], customs: [], places: [], wishes: [], sessionMeta: {}, challenge: null });
+let recovered = false; // true, wenn beschädigte Daten gesichert wurden
 
 function load() {
   try {
@@ -52,13 +53,36 @@ function load() {
       return { ...emptyState(), drinks: s.drinks ?? [], customs: s.customs ?? [] };
     }
   } catch {
-    /* beschädigte Daten: leer starten */
+    // Beschädigte Daten: vor dem nächsten Speichern als Kopie sichern, sonst gehen sie verloren.
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        localStorage.setItem(`${KEY}.defekt-${Date.now()}`, raw);
+        recovered = true;
+      }
+    } catch {
+      /* kein Speicher verfügbar: nichts zu sichern */
+    }
   }
   return emptyState();
 }
 
 const state = load();
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+if (recovered) {
+  setTimeout(() => toast('Daten beschädigt', 'Die alten Daten sind als Kopie im Speicher gesichert.', false), 300);
+}
+
+// Speichern meldet Fehler (z. B. voller Speicher), statt sie zu verschlucken.
+let lastSaveOk = true;
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+    lastSaveOk = true;
+  } catch {
+    lastSaveOk = false;
+    toast('Nicht gespeichert', 'Der Speicher dieses Geräts ist voll. Exportiere deine Daten und entferne Fotos.', false);
+  }
+}
 const sessionTitle = (g) => state.sessionMeta[g.id]?.title || fmtDay.format(g.start);
 
 // Aktueller Zustand des Formulars (Foto und Wunsch, die beim Speichern gebraucht werden)
@@ -124,6 +148,7 @@ function toast(phrase, detail, party = true) {
 }
 
 function cheers(detail) {
+  if (!lastSaveOk) return; // Fehlermeldung nicht durch Erfolgsmeldung überdecken
   toast(CHEERS[Math.floor(Math.random() * CHEERS.length)], detail, true);
 }
 
@@ -469,7 +494,7 @@ function sessionCard(g, i, match) {
         <div>
           <h3 class="s-title">${esc(sessionTitle(g))}${isToday(g.start) ? '<span class="sticker">Heute</span>' : ''}</h3>
           <p class="s-meta">${fmtTime.format(g.start)}–${fmtTime.format(g.end)} Uhr${g.places.length ? ` · ${esc(g.places.join(', '))}` : ''}${m.guests ? ` · Gäste: ${esc(m.guests)}` : ''}</p>
-          <p class="s-tags">${m.motto ? `<span class="motto">${esc(m.motto)}</span>` : ''}${m.playlist ? ` <a class="link" href="${esc(m.playlist)}" target="_blank" rel="noopener">Playlist öffnen</a>` : ''}</p>
+          <p class="s-tags">${m.motto ? `<span class="motto">${esc(m.motto)}</span>` : ''}${c.isSafePlaylist(m.playlist) ? ` <a class="link" href="${esc(m.playlist)}" target="_blank" rel="noopener">Playlist öffnen</a>` : ''}</p>
         </div>
         <div class="s-actions">
           <button class="btn small ghost" type="button" data-edit-session="${esc(g.id)}">Titel &amp; Gäste</button>
@@ -1212,6 +1237,7 @@ function importDrinks(list) {
   let skipped = 0;
   for (const raw of list) {
     const d = { ...raw, id: raw.id || uid() };
+    if (d.photo !== undefined && !/^data:image\/(jpeg|png|webp|gif);base64,/.test(String(d.photo))) delete d.photo;
     if (ids.has(d.id) || c.validateDrink(d).length) {
       skipped++;
       continue;
@@ -1255,7 +1281,11 @@ $('#import-json').addEventListener('change', async (e) => {
     mergeById(state.customs, data.customs);
     mergeById(state.places, data.places);
     mergeById(state.wishes, data.wishes);
-    for (const [k, v] of Object.entries(data.sessionMeta ?? {})) state.sessionMeta[k] ??= v;
+    for (const [k, v] of Object.entries(data.sessionMeta ?? {})) {
+      const meta = { ...v };
+      if (meta.playlist !== undefined && !c.isSafePlaylist(meta.playlist)) delete meta.playlist;
+      state.sessionMeta[k] ??= meta;
+    }
     state.challenge ??= data.challenge ?? null;
     save();
     refresh();

@@ -687,3 +687,8 @@ export function mapView(points, width, height, pad = 40) {
   const pins = px.map((p) => ({ ...p, left: p.x - left, top: p.y - top }));
   return { z, tiles, pins };
 }
+
+/** Playlist-Link: nur https, ohne Leerzeichen, höchstens 300 Zeichen. Alles andere wird verworfen. */
+export function isSafePlaylist(url) {
+  return typeof url === 'string' && url.length <= 300 && /^https:\/\/\S+$/.test(url);
+}

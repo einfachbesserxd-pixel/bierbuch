@@ -498,3 +498,13 @@ test('mapView liefert Kacheln und Pins im Rechteck, fitZoom zoomt sinnvoll', () 
   }
   assert.equal(c.mapView([{ name: 'ohne' }], 640, 400), null);
 });
+
+test('isSafePlaylist lässt nur https-Links zu', () => {
+  assert.equal(c.isSafePlaylist('https://open.spotify.com/playlist/abc'), true);
+  assert.equal(c.isSafePlaylist('javascript:alert(1)'), false);
+  assert.equal(c.isSafePlaylist('http://example.org'), false);
+  assert.equal(c.isSafePlaylist('https://ex ample.org'), false);
+  assert.equal(c.isSafePlaylist(''), false);
+  assert.equal(c.isSafePlaylist(undefined), false);
+  assert.equal(c.isSafePlaylist('https://' + 'a'.repeat(300)), false);
+});
