@@ -1,0 +1,14 @@
+{
+  "name": "Bierbuch",
+  "short_name": "Bierbuch",
+  "description": "Getränke erfassen, Abende verwalten, Standardgetränke schätzen.",
+  "lang": "de",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2ebdd",
+  "theme_color": "#17130e",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

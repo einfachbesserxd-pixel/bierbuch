@@ -415,8 +415,10 @@ const selectedSessions = new Set();
 function renderSessions() {
   const q = $('#search').value.trim().toLowerCase();
   const place = $('#place-filter').value;
+  const range = { from: $('#date-from').value, to: $('#date-to').value, minRating: Number($('#min-rating').value) };
   const match = (d) =>
     (!place || (d.place ?? '').trim() === place) &&
+    c.matchesDateRating(d, range) &&
     (!q || [d.name, d.brand, d.style, d.place, d.note].some((x) => String(x ?? '').toLowerCase().includes(q)));
 
   const groups = c.groupBySession(state.drinks).reverse();
@@ -516,6 +518,10 @@ function openSessionDialog(id) {
   $('#sd-guests').value = m.guests ?? '';
   $('#sd-motto').value = m.motto ?? '';
   $('#sd-playlist').value = m.playlist ?? '';
+  const later = g ? [...g.drinks].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(1) : [];
+  $('#sd-split').innerHTML = '<option value="">Nicht trennen</option>'
+    + later.map((d) => `<option value="${esc(d.at)}">${fmtTime.format(Date.parse(d.at))} · ${esc(d.name)}</option>`).join('');
+  $('#sd-split').value = '';
   $('#sd-hint').textContent = g ? `${fmtDay.format(g.start)} · ${g.drinks.length} Einträge` : '';
   $('#session-dialog').showModal();
 }
@@ -535,6 +541,16 @@ $('#session-form').addEventListener('submit', (e) => {
     motto: $('#sd-motto').value,
     playlist,
   };
+  const splitAt = $('#sd-split').value;
+  if (splitAt) {
+    const r = c.splitSession(state.drinks, id, splitAt, uid());
+    if (r.moved) {
+      state.drinks = r.drinks;
+      toast('Abend getrennt', `${r.moved} ${r.moved === 1 ? 'Eintrag bildet' : 'Einträge bilden'} jetzt einen neuen Abend.`, false);
+    } else {
+      toast('Nicht getrennt', 'Ab diesem Zeitpunkt bleibt vor dem Schnitt nichts übrig. Die Uhrzeiten sind minutengenau.', false);
+    }
+  }
   save();
   $('#session-dialog').close();
   refresh();
@@ -550,6 +566,7 @@ function deleteDrink(id) {
 
 $('#search').addEventListener('input', renderSessions);
 $('#place-filter').addEventListener('change', renderSessions);
+['#date-from', '#date-to', '#min-rating'].forEach((sel) => $(sel).addEventListener('change', renderSessions));
 $('#sessions').addEventListener('change', (e) => {
   const box = e.target.closest('[data-select]');
   if (!box) return;
@@ -1090,14 +1107,28 @@ function renderMore() {
     : '<li class="muted">Noch keine eigenen Getränke. Beim Erfassen kannst du eins als Vorlage speichern.</li>';
 }
 
-/** Ortskarte: Punkte auf einem Rechteck, ohne Kartenkacheln. Größe = Anzahl Getränke. */
+let mapMode = 'schematic';
+
+/** Ortskarte: Schemakarte ohne Kacheln, oder auf Wunsch Straßenkarte mit OpenStreetMap-Kacheln. */
 function renderMap() {
   const stats = c.placeStats(state.drinks, state.places);
   const W = 640, H = 400;
+  const tiles = mapMode === 'tiles';
+  $('#map-mode').textContent = tiles ? 'Schemakarte anzeigen' : 'Straßenkarte laden';
+  $('#map-note').textContent = tiles
+    ? 'Die Kacheln kommen von OpenStreetMap. Dabei erfährt der Dienst deine IP-Adresse und welcher Ausschnitt angezeigt wird. Die Standorte selbst werden nicht gesendet.'
+    : 'Standorte bleiben auf diesem Gerät. Die Schemakarte lädt nichts von außen.';
+  $('#map').innerHTML = tiles ? tileMarkup(stats, W, H) : schematicMarkup(stats, W, H);
+  $('#map-list').innerHTML = stats.length
+    ? stats.map((s) => `<li><span><span class="dname">${esc(s.name)}</span> <span class="dmeta">${nf0.format(s.count)} Getränke · ${nf0.format(s.evenings)} ${s.evenings === 1 ? 'Abend' : 'Abende'}${Number.isFinite(s.lat) ? '' : ' · ohne Standort'}</span></span></li>`).join('')
+    : '<li class="muted">Noch keine Orte.</li>';
+}
+
+function schematicMarkup(stats, W, H) {
   const pts = c.projectPoints(stats, W, H);
   const max = Math.max(1, ...pts.map((p) => p.count));
-  $('#map').innerHTML = pts.length
-    ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Karte mit ${pts.length} ${pts.length === 1 ? 'Ort' : 'Orten'}">
+  return pts.length
+    ? `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Schemakarte mit ${pts.length} ${pts.length === 1 ? 'Ort' : 'Orten'}">
         ${pts.map((p) => {
           const r = 9 + 20 * Math.sqrt(p.count / max);
           const x = p.x.toFixed(1), y = p.y.toFixed(1);
@@ -1111,10 +1142,23 @@ function renderMap() {
         }).join('')}
       </svg>`
     : '<p class="empty">Noch kein Ort mit Standort. Unter Mehr → Orte kannst du einem Ort den aktuellen Standort geben.</p>';
-  $('#map-list').innerHTML = stats.length
-    ? stats.map((s) => `<li><span><span class="dname">${esc(s.name)}</span> <span class="dmeta">${nf0.format(s.count)} Getränke · ${nf0.format(s.evenings)} ${s.evenings === 1 ? 'Abend' : 'Abende'}${Number.isFinite(s.lat) ? '' : ' · ohne Standort'}</span></span></li>`).join('')
-    : '<li class="muted">Noch keine Orte.</li>';
 }
+
+function tileMarkup(stats, W, H) {
+  const view = c.mapView(stats, W, H);
+  if (!view) return '<p class="empty">Noch kein Ort mit Standort.</p>';
+  const pct = (v, total) => `${((v / total) * 100).toFixed(3)}%`;
+  return `<div class="tile-map" role="img" aria-label="Straßenkarte mit ${view.pins.length} ${view.pins.length === 1 ? 'Ort' : 'Orten'}">
+    ${view.tiles.map((t) => `<img alt="" loading="lazy" src="https://tile.openstreetmap.org/${t.z}/${t.x}/${t.y}.png" style="left:${pct(t.left, W)};top:${pct(t.top, H)};width:${pct(256, W)};height:${pct(256, H)}">`).join('')}
+    ${view.pins.map((p) => `<span class="tile-pin" style="left:${pct(p.left, W)};top:${pct(p.top, H)}"><b></b><i>${esc(p.name)} · ${nf0.format(p.count)}</i></span>`).join('')}
+    <span class="tile-credit">© OpenStreetMap-Mitwirkende</span>
+  </div>`;
+}
+
+$('#map-mode').addEventListener('click', () => {
+  mapMode = mapMode === 'schematic' ? 'tiles' : 'schematic';
+  renderMap();
+});
 
 /** Standort per Browser abfragen. Nur auf Klick, auf etwa 110 m gerundet gespeichert. */
 function setPlaceLocation(id) {

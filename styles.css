@@ -874,3 +874,27 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .confetti { display: none; }
 }
+
+/* Filter in der Abende-Ansicht */
+.filters { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 10px; }
+@media (max-width: 560px) { .filters { grid-template-columns: 1fr 1fr; } .filters .field:last-child { grid-column: 1 / -1; } }
+.filters .field input, .filters .field select { padding: 8px 10px; font-size: 15px; }
+
+/* Straßenkarte mit OpenStreetMap-Kacheln */
+.tile-map {
+  position: relative; width: 100%; aspect-ratio: 640 / 400;
+  overflow: hidden; border: 1.5px solid var(--ink); border-radius: 6px;
+  background: var(--paper);
+}
+.tile-map img { position: absolute; display: block; }
+.tile-pin { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 3px; pointer-events: none; }
+.tile-pin b { width: 14px; height: 14px; border-radius: 50%; background: var(--malt); border: 2px solid var(--ink); }
+.tile-pin i {
+  font-style: normal; font-size: 12px; font-weight: 800; white-space: nowrap;
+  background: var(--card); color: var(--ink); border: 1px solid var(--ink);
+  padding: 1px 6px; border-radius: 4px;
+}
+.tile-credit {
+  position: absolute; right: 4px; bottom: 2px;
+  font-size: 10px; background: rgba(250, 246, 238, 0.85); color: var(--ink); padding: 1px 4px; border-radius: 3px;
+}

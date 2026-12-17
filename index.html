@@ -9,6 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..800&family=Archivo:wdth,wght@90..100,400..800&display=swap" rel="stylesheet">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bierbuch">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -58,6 +61,20 @@
         <input id="search" type="search" placeholder="Suchen: Name, Marke, Ort, Notiz">
         <label class="sr" for="place-filter">Nach Ort filtern</label>
         <select id="place-filter"><option value="">Alle Orte</option></select>
+      </div>
+      <div class="filters">
+        <label class="field"><span class="label">Von</span><input id="date-from" type="date"></label>
+        <label class="field"><span class="label">Bis</span><input id="date-to" type="date"></label>
+        <label class="field"><span class="label">Bewertung</span>
+          <select id="min-rating">
+            <option value="0">Alle</option>
+            <option value="1">ab 1 Stern</option>
+            <option value="2">ab 2 Sternen</option>
+            <option value="3">ab 3 Sternen</option>
+            <option value="4">ab 4 Sternen</option>
+            <option value="5">5 Sterne</option>
+          </select>
+        </label>
       </div>
       <div class="merge-bar">
         <button id="merge" class="btn" type="button" hidden>Ausgewählte Abende zusammenführen (<span id="merge-count">0</span>)</button>
@@ -117,8 +134,11 @@
       <article class="label-card">
         <header class="card-head"><h2>Ortskarte</h2><span class="kicker">Wo getrunken</span></header>
         <div id="map" class="map"></div>
+        <div class="actions">
+          <button id="map-mode" class="btn small ghost" type="button">Straßenkarte laden</button>
+        </div>
+        <p class="muted" id="map-note">Standorte bleiben auf diesem Gerät. Die Schemakarte lädt nichts von außen.</p>
         <ul id="map-list" class="plain-list"></ul>
-        <p class="muted">Standorte bleiben auf diesem Gerät. Es werden keine Kartenkacheln geladen.</p>
       </article>
 
       <article id="best" class="label-card best"></article>
@@ -387,6 +407,11 @@
       <label class="field">
         <span class="label">Gäste</span>
         <input id="sd-guests" type="text" maxlength="200" placeholder="Namen, durch Komma getrennt">
+      </label>
+      <label class="field">
+        <span class="label">Abend trennen ab</span>
+        <select id="sd-split"><option value="">Nicht trennen</option></select>
+        <span class="muted">Ab dem gewählten Getränk beginnt ein neuer Abend. Die Einträge davor bleiben hier.</span>
       </label>
       <footer class="sheet-foot">
         <button type="submit" class="btn primary">Speichern</button>

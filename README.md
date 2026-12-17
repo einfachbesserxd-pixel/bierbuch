@@ -6,7 +6,7 @@ Alles läuft im Browser ohne Build-Schritt und ohne Abhängigkeiten. Die Daten l
 ## Starten
 
 ```bash
-npm test      # Berechnungslogik und Katalog, 49 Tests, Node 22
+npm test      # Berechnungslogik und Katalog, 53 Tests, Node 22
 npm start     # statischer Server auf http://localhost:8080
 ```
 
@@ -23,6 +23,7 @@ Standortabfrage funktioniert nur über https oder localhost.
 | `src/calc.js` | Reine Logik: Standardgetränke, Zeiträume, Abende, Tagessummen, Wochenlimit, Abzeichen, Bingo, Rückblicke, Orte und Projektion für die Karte, CSV |
 | `src/katalog.js` | 19 Vorlagen für die Schnellauswahl (Bier, Wein, Sekt, Spirituosen, Cider, Mischgetränke) |
 | `test/calc.test.js` | Tests für `calc.js` |
+| `manifest.webmanifest`, `icon.svg` | Web-App-Manifest: App-Symbol auf dem Home-Bildschirm, Start im Vollbild |
 | `test/katalog.test.js` | Prüft, dass jede Vorlage gültig ist und Namen je Kategorie eindeutig sind |
 | `index.html`, `styles.css`, `app.js` | App: Heute, Abende, Auswertung, Ziele, Mehr |
 | `widget.html` | Widget als eigene Seite, liest dieselben Daten |
@@ -58,19 +59,20 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Erfassen (Plus-Knopf):** Schnellauswahl aus dem Katalog, dann Kategorie, Name, Marke, Stil, % vol, Menge, Preis, Ort, Zeitpunkt, Sterne, Notiz, Foto, Blindprobe, Abend-Zuordnung, Vorlage aus eigenen Getränken. Live-Vorschau der Standardgetränke.
 - **Blindprobe:** Namen, Marke und Stil bleiben verborgen, bis der Abend aufgelöst wird.
 - **Bearbeiten:** jeder Eintrag kann geändert oder gelöscht werden. Das Formular ist derselbe Dialog wie beim Erfassen.
-- **Abende:** neueste zuerst, Suche und Ort-Filter, Titel, Motto, Gäste und Playlist-Link (nur https), Zusammenführen mehrerer Abende, Einträge bearbeiten und löschen. Rückblick je Abend als PNG.
+- **Abende:** neueste zuerst, Suche und Ort-Filter, Filter nach Zeitraum (Von/Bis) und Mindestbewertung, Titel, Motto, Gäste und Playlist-Link (nur https), Zusammenführen mehrerer Abende, Abend trennen ab einem Getränk, Einträge bearbeiten und löschen. Rückblick je Abend als PNG.
 - **Auswertung:** Heute, Woche, Monat. Balkendiagramm der letzten 7 Tage. Vergleich mit dem Vormonat, Abend mit den meisten Einträgen, Lieblingsstil, Lieblingsbrauerei, Ø Bewertung, Anzahl verschiedener Biere.
-- **Ortskarte:** Orte mit Standort als Punkte, Größe nach Anzahl Getränke. Darunter eine Liste mit Getränken und Abenden je Ort.
+- **Ortskarte:** Orte mit Standort als Punkte, Größe nach Anzahl Getränke. Darunter eine Liste mit Getränken und Abenden je Ort. Standardmäßig eine Schemakarte ohne Fremdzugriff. Auf Klick lädt „Straßenkarte laden“ OpenStreetMap-Kacheln; dabei erfährt OpenStreetMap IP-Adresse und Ausschnitt, die Standorte werden nicht gesendet.
 - **Wochen-Rückblick:** Woche von Montag bis Sonntag, Vergleich mit der Vorwoche, aktivster Tag, Abende, Lieblingsort. Als PNG speichern.
 - **Jahresrückblick:** Kennzahlen pro Kalenderjahr mit Lieblingsstil, Lieblingsbrauerei und -ort, längstem Abend, neuen Bieren, bester Stil-Bewertung und stärkstem Monat. Als PNG (1080 × 1350) speichern. Der Ort ist im Bild nur mit Haken sichtbar.
 - **Ziele:** Wochenlimit setzen, Wunschliste (erfassen, erledigt, löschen), Abzeichen mit Fortschritt.
 - **Mehr:** Orte verwalten und einen Standort setzen, eigene Getränke verwalten, Export und Import (JSON komplett, CSV für Tabellen mit Semikolon), alles löschen.
 - **Widget:** große Variante mit Abend, Wochenlimit und nächstem Abzeichen; kleine Variante nur mit Abend. Aktualisiert sich jede Minute und beim Zurückkehren in den Tab.
+- **Als App installieren:** Über den Browser auf den Home-Bildschirm legen. Die App startet dann im Vollbild mit eigenem Symbol. Das ist kein Widget.
 - **Design:** Bieretikett-Karten mit innerer Linie, Serif für Zahlen und Titel, Gold als Akzent, Bottom-Navigation mit Plus-Knopf. Hell- und Dunkelmodus. Bottom-Sheets auf dem Handy, Animationen aus bei „reduzierte Bewegung“.
 
 ## Geprüft
 
-- 49 Unit-Tests für Berechnung und Katalog, grün.
+- 53 Unit-Tests für Berechnung und Katalog, grün.
 - Ende-zu-Ende im Browser (Chromium): Erfassen über die Schnellauswahl, Abende, Blindprobe, Wasser-Zähler, Bingo, Motto und Playlist, Rückblicke, Ortskarte mit simuliertem Standort, Widget groß und klein.
 - Handy-Breite 360 und 390 px: kein horizontales Überlaufen, keine Fehler in der Konsole.
 - Dunkelmodus: Heute, Abend-Karte und Auswertung gesichtet.
@@ -79,16 +81,16 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 
 - **Echtes Home-Bildschirm-Widget** (iOS und Android) braucht eine native App. Das Widget hier ist eine Webseite. Sie lässt sich als Lesezeichen oder über den Browser auf den Startbildschirm legen, ist aber keine OS-Kachel.
 - **Synchronisation** über mehrere Geräte. Derzeit nur localStorage. Fotos verbrauchen Speicher (verkleinert auf 480 px, etwa 40 bis 60 KB je Foto); bei vielen Fotos wird das Limit des Browsers erreicht.
-- **Karte mit Straßen:** die Ortskarte zeigt nur Punkte. Kartenkacheln würden Daten an einen Kartendienst senden.
+- **Straßenkarte ungeprüft gegen Live-Kacheln:** Die Kacheln sind eingebunden, aber in der Testumgebung nicht erreichbar. Ich habe nur das DOM geprüft, nicht das Bild.
 - **Standort auf dem Gerät nicht geprüft:** die Abfrage ist mit simuliertem Standort getestet, nicht mit echtem GPS.
 - **Gäste als Personen:** Gäste sind Freitext pro Abend, nicht verknüpfbar.
-- **Filter** in der Abend-Historie nach Datum und Bewertung fehlen; derzeit Textsuche und Ort.
-- **Abend trennen** ist nicht umgesetzt (nur zusammenführen).
 - **Party-Funktionen** wie gemeinsamer Abend mit Code, Anwesenheit der Gäste und Runden-Zähler sind nur als Ideen beschrieben.
 - **Challenges** außer dem Wochenlimit (z. B. Wasser-Ziele, Anzahl alkoholfreier Tage) fehlen.
 - **Datenschutz-Schalter** und Freigabe-Optionen fehlen; alles bleibt lokal.
 - **Barrierefreiheit** nur grob geprüft (Labels, Fokus, Kontraste). Kein Screenreader-Test.
-- **Weitere Plattformen:** kein Installationspaket, kein Service Worker für Offline-Betrieb.
+- **Home-Bildschirm-Widget** ist mit Web-Technik nicht möglich. Die App lässt sich als Symbol installieren, ein Widget braucht eine native App.
+- **Offline-Betrieb:** kein Service Worker, die App braucht eine Verbindung zum Server, außer die Seite ist schon geladen.
+- **Abend trennen** arbeitet minutengenau. Getränke mit derselben Uhrzeit bleiben zusammen.
 
 ## Nächste Schritte
 

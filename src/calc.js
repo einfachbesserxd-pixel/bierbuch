@@ -607,3 +607,83 @@ export function projectPoints(points, width, height, pad = 40) {
     y: oy + (-p.lat - minY) * scale,
   }));
 }
+
+const hasPos = (p) => Number.isFinite(p.lat) && Number.isFinite(p.lon);
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/** Lokales Datum eines Zeitpunkts als YYYY-MM-DD. */
+export function localDay(iso) {
+  const t = new Date(iso);
+  return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}-${pad2(t.getDate())}`;
+}
+
+/** Filter der Abend-Historie: Zeitraum (YYYY-MM-DD, beide Enden inklusive) und Mindestbewertung. Leere Werte filtern nicht. */
+export function matchesDateRating(d, { from = '', to = '', minRating = 0 } = {}) {
+  if (minRating > 0 && !(d.rating >= minRating)) return false;
+  const day = localDay(d.at);
+  if (from && day < from) return false;
+  if (to && day > to) return false;
+  return true;
+}
+
+/**
+ * Trennt einen Abend ab einem Zeitpunkt. Getränke ab `fromIso` bekommen `newId`.
+ * Nichts passiert, wenn eine Seite leer bliebe. Gibt die neue Liste und die Anzahl verschobener Getränke zurück.
+ */
+export function splitSession(drinks, sessionId, fromIso, newId) {
+  const from = Date.parse(fromIso);
+  const own = drinks.filter((d) => d.session === sessionId);
+  const moving = own.filter((d) => Date.parse(d.at) >= from);
+  if (!moving.length || moving.length === own.length) return { drinks, moved: 0 };
+  const ids = new Set(moving.map((d) => d.id));
+  return { drinks: drinks.map((d) => (ids.has(d.id) ? { ...d, session: newId } : d)), moved: moving.length };
+}
+
+const TILE = 256;
+
+/** Web-Mercator: Position in Pixeln der Weltkarte auf Zoomstufe z (Kacheln zu je 256 px). */
+export function worldPixel(lat, lon, z) {
+  const scale = TILE * 2 ** z;
+  const x = ((lon + 180) / 360) * scale;
+  const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180);
+  const y = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * scale;
+  return { x, y };
+}
+
+/** Größte Zoomstufe, bei der alle Orte mit Rand ins Rechteck passen. Ein einzelner Ort: Stufe 15. */
+export function fitZoom(points, width, height, pad = 40, maxZoom = 17) {
+  const valid = points.filter(hasPos);
+  if (!valid.length) return null;
+  if (valid.length === 1) return 15;
+  for (let z = maxZoom; z >= 2; z--) {
+    const px = valid.map((p) => worldPixel(p.lat, p.lon, z));
+    const w = Math.max(...px.map((p) => p.x)) - Math.min(...px.map((p) => p.x));
+    const h = Math.max(...px.map((p) => p.y)) - Math.min(...px.map((p) => p.y));
+    if (w <= width - 2 * pad && h <= height - 2 * pad) return z;
+  }
+  return 2;
+}
+
+/**
+ * Straßenkarte: Zoomstufe, Kacheln, die das Rechteck füllen, und die Pins darauf (left/top in Pixeln).
+ * Kachel-Koordinaten werden am Weltrand umlaufen (x) bzw. ausgelassen (y).
+ */
+export function mapView(points, width, height, pad = 40) {
+  const valid = points.filter(hasPos);
+  if (!valid.length) return null;
+  const z = fitZoom(valid, width, height, pad);
+  const px = valid.map((p) => ({ ...p, ...worldPixel(p.lat, p.lon, z) }));
+  const xs = px.map((p) => p.x), ys = px.map((p) => p.y);
+  const left = (Math.min(...xs) + Math.max(...xs)) / 2 - width / 2;
+  const top = (Math.min(...ys) + Math.max(...ys)) / 2 - height / 2;
+  const n = 2 ** z;
+  const tiles = [];
+  for (let ty = Math.floor(top / TILE); ty <= Math.floor((top + height) / TILE); ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = Math.floor(left / TILE); tx <= Math.floor((left + width) / TILE); tx++) {
+      tiles.push({ z, x: ((tx % n) + n) % n, y: ty, left: tx * TILE - left, top: ty * TILE - top });
+    }
+  }
+  const pins = px.map((p) => ({ ...p, left: p.x - left, top: p.y - top }));
+  return { z, tiles, pins };
+}

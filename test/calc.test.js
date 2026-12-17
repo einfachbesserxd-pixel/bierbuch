@@ -444,3 +444,57 @@ test('projectPoints mit einem Ort liegt in der Mitte und ohne Orte leer', () => 
   near(p.y, 200, 0.5);
   assert.deepEqual(c.projectPoints([{ name: 'ohne' }], 600, 400), []);
 });
+
+test('matchesDateRating filtert nach Zeitraum und Bewertung', () => {
+  const d = drink({ at: '2026-12-10T20:00:00', rating: 4 });
+  assert.equal(c.matchesDateRating(d), true);
+  assert.equal(c.matchesDateRating(d, { from: '2026-12-10', to: '2026-12-10' }), true);
+  assert.equal(c.matchesDateRating(d, { from: '2026-12-11' }), false);
+  assert.equal(c.matchesDateRating(d, { to: '2026-12-09' }), false);
+  assert.equal(c.matchesDateRating(d, { minRating: 5 }), false);
+  assert.equal(c.matchesDateRating(d, { minRating: 4 }), true);
+  const ohne = drink({ at: '2026-12-10T20:00:00', rating: 0 });
+  assert.equal(c.matchesDateRating(ohne, { minRating: 1 }), false);
+  assert.equal(c.matchesDateRating(ohne), true);
+});
+
+test('splitSession trennt ab einem Zeitpunkt und lässt Abende mit nur einer Seite unverändert', () => {
+  const list = [
+    drink({ id: 'a', session: 's1', at: '2026-12-10T20:00:00' }),
+    drink({ id: 'b', session: 's1', at: '2026-12-10T21:00:00' }),
+    drink({ id: 'c', session: 's1', at: '2026-12-10T22:30:00' }),
+    drink({ id: 'x', session: 's2', at: '2026-12-11T10:00:00' }),
+  ];
+  const r = c.splitSession(list, 's1', '2026-12-10T21:30:00', 'neu');
+  assert.equal(r.moved, 1);
+  assert.equal(r.drinks.find((d) => d.id === 'c').session, 'neu');
+  assert.equal(r.drinks.find((d) => d.id === 'b').session, 's1');
+  assert.equal(r.drinks.find((d) => d.id === 'x').session, 's2');
+  assert.equal(c.splitSession(list, 's1', '2026-12-10T20:00:00', 'neu').moved, 0);
+  assert.equal(c.splitSession(list, 's1', '2026-12-10T23:00:00', 'neu').moved, 0);
+  assert.equal(list[2].session, 's1');
+});
+
+test('worldPixel: Nullpunkt liegt in der Mitte der Weltkarte', () => {
+  const p = c.worldPixel(0, 0, 0);
+  near(p.x, 128, 0.001);
+  near(p.y, 128, 0.001);
+  assert.ok(c.worldPixel(52.5, 13.4, 10).y < c.worldPixel(50, 13.4, 10).y, 'Norden liegt oben');
+});
+
+test('mapView liefert Kacheln und Pins im Rechteck, fitZoom zoomt sinnvoll', () => {
+  assert.equal(c.fitZoom([{ lat: 52.5, lon: 13.4 }], 640, 400), 15);
+  assert.equal(c.fitZoom([], 640, 400), null);
+  const pts = [{ name: 'A', count: 1, lat: 52.52, lon: 13.405 }, { name: 'B', count: 2, lat: 52.531, lon: 13.424 }];
+  const v = c.mapView(pts, 640, 400);
+  assert.ok(v.z >= 2 && v.z <= 17);
+  const n = 2 ** v.z;
+  assert.ok(v.tiles.length >= 2);
+  for (const t of v.tiles) {
+    assert.ok(t.x >= 0 && t.x < n && t.y >= 0 && t.y < n, 'Kachel im Weltbereich');
+  }
+  for (const p of v.pins) {
+    assert.ok(p.left >= 0 && p.left <= 640 && p.top >= 0 && p.top <= 400, `${p.name} im Rechteck`);
+  }
+  assert.equal(c.mapView([{ name: 'ohne' }], 640, 400), null);
+});
