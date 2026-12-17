@@ -898,3 +898,24 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
   position: absolute; right: 4px; bottom: 2px;
   font-size: 10px; background: rgba(250, 246, 238, 0.85); color: var(--ink); padding: 1px 4px; border-radius: 3px;
 }
+
+/* Rückgängig nach dem Löschen */
+.undo {
+  position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom));
+  transform: translateX(-50%); z-index: 61;
+  display: flex; align-items: center; gap: 12px;
+  max-width: calc(100% - 32px);
+  background: var(--stout); color: var(--on-stout);
+  border-radius: 10px; padding: 8px 8px 8px 14px;
+  font-size: 14px; font-weight: 700;
+  box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.5);
+}
+.undo .btn { background: var(--malt); color: var(--on-malt); border-color: var(--malt); }
+
+/* Erledigte Bingo-Felder mit Häkchen, nicht nur Farbe */
+.bingo-cell { position: relative; }
+.bingo-mark { display: block; font-size: 16px; font-weight: 800; line-height: 1; margin-bottom: 2px; }
+
+/* Einstieg in der leeren Heute-Ansicht und Hinweise über die ganze Breite */
+.hero .btn { margin-top: 18px; }
+.quick > .muted { grid-column: 1 / -1; margin: 0; }

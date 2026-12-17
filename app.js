@@ -143,7 +143,7 @@ function toast(phrase, detail, party = true) {
   void t.offsetWidth;
   t.style.animation = '';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { t.hidden = true; }, party ? 2600 : 4200);
   if (party) confetti();
 }
 
@@ -178,8 +178,11 @@ function renderHero() {
   if (!live) {
     hero.innerHTML = `
       <span class="tag"><span class="dot"></span>Pause</span>
-      <p class="hero-title">Noch kein Abend am Laufen.</p>
-      <p class="hero-sub">Der nächste Eintrag startet einen neuen Abend.</p>`;
+      <p class="hero-title">${state.drinks.length ? 'Noch kein Abend am Laufen.' : 'Willkommen im Bierbuch.'}</p>
+      <p class="hero-sub">${state.drinks.length
+        ? 'Der nächste Eintrag startet einen neuen Abend.'
+        : 'Erfasse dein erstes Getränk. Eine Vorlage aus dem Katalog füllt Name, Stil und % vol für dich aus.'}</p>
+      <button id="hero-start" class="btn primary" type="button">Erstes Getränk erfassen</button>`;
     pulseNext = false;
     return;
   }
@@ -583,10 +586,31 @@ $('#session-form').addEventListener('submit', (e) => {
 
 function deleteDrink(id) {
   const d = state.drinks.find((x) => x.id === id);
-  if (!d || !confirm(`„${d.name}“ löschen?`)) return;
-  state.drinks = state.drinks.filter((x) => x.id !== id);
+  if (!d) return;
+  const index = state.drinks.indexOf(d);
+  state.drinks.splice(index, 1);
   save();
   refresh();
+  undoToast(`„${d.name}“ gelöscht`, () => {
+    state.drinks.splice(Math.min(index, state.drinks.length), 0, d);
+    save();
+    refresh();
+  });
+}
+
+// Kurze Meldung mit „Rückgängig“. Ersetzt die Bestätigungsabfrage beim Löschen.
+let undoTimer;
+function undoToast(text, onUndo) {
+  const box = $('#undo');
+  $('#undo-text').textContent = text;
+  $('#undo-btn').onclick = () => {
+    box.hidden = true;
+    clearTimeout(undoTimer);
+    onUndo();
+  };
+  box.hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { box.hidden = true; }, 6000);
 }
 
 $('#search').addEventListener('input', renderSessions);
@@ -1020,7 +1044,9 @@ function renderBingo() {
   const done = cells.filter((x) => x.done).length;
   el.innerHTML = `
     <p class="muted">${esc(sessionTitle(live))} · <strong>${done}</strong> von 9</p>
-    <div class="bingo">${cells.map((x) => `<div class="bingo-cell ${x.done ? 'done' : ''}">${esc(x.label)}</div>`).join('')}</div>`;
+    <div class="bingo">${cells.map((x) => `<div class="bingo-cell ${x.done ? 'done' : ''}">
+      ${x.done ? '<span class="bingo-mark" aria-hidden="true">✓</span>' : ''}
+      <span class="sr">${x.done ? 'erledigt: ' : 'offen: '}</span>${esc(x.label)}</div>`).join('')}</div>`;
 }
 
 // ---------- Ziele ----------
@@ -1324,7 +1350,7 @@ document.addEventListener('click', (e) => {
   let el;
   if ((el = hit('[data-go]'))) return showView(el.dataset.go);
   if ((el = hit('[data-tab]'))) return showView(el.dataset.tab);
-  if (hit('#fab')) return openSheet();
+  if (hit('#fab') || hit('#hero-start')) return openSheet();
   if (hit('#sheet-close')) return closeSheet();
   if (hit('#session-cancel')) return $('#session-dialog').close();
   if (hit('#merge')) return mergeSelected();
