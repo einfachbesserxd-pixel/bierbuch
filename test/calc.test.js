@@ -568,3 +568,64 @@ test('designStatus: Standard ist frei, andere schalten sich nach Anzahl Getränk
   assert.equal(s1.find((d) => d.id === 'hopfen').need, 25);
   assert.equal(s1.find((d) => d.id === 'nacht').unlocked, false);
 });
+
+test('cleanParts: wirft ungültige Zeilen weg und rundet', () => {
+  const p = c.cleanParts([
+    { name: ' Sekt ', ml: 100, abv: 11.04 },
+    { name: '', ml: 50, abv: 10 },
+    { name: 'Saft', ml: 0, abv: 0 },
+    { name: 'Aperol', ml: 60, abv: 'x' },
+    null,
+  ]);
+  assert.deepEqual(p, [{ name: 'Sekt', ml: 100, abv: 11 }]);
+  assert.equal(c.cleanParts([]), undefined);
+  assert.equal(c.cleanParts('kaputt'), undefined);
+});
+
+test('mixTotals: Menge, volumengewichteter Alkohol und Standardgetränke', () => {
+  const t = c.mixTotals([{ name: 'Sekt', ml: 100, abv: 11 }, { name: 'Aperol', ml: 60, abv: 11 }, { name: 'Soda', ml: 40, abv: 0 }]);
+  assert.equal(t.ml, 200);
+  near(t.abv, (100 * 11 + 60 * 11) / 200);
+  near(t.std, c.standardDrinks(200, t.abv), 0.001);
+  assert.deepEqual(c.mixTotals(undefined), { ml: 0, abv: 0, std: 0 });
+});
+
+test('libraryItems: fasst gleiche Getränke zusammen und nimmt Vorlagen dazu', () => {
+  const drinks = [
+    drink({ id: 'a', name: 'Pils', brand: 'X', at: new Date(2026, 11, 1, 20).toISOString(), rating: 4 }),
+    drink({ id: 'b', name: 'Pils', brand: 'X', at: new Date(2026, 11, 5, 20).toISOString(), rating: 2 }),
+    drink({ id: 'c', name: 'Helles', brand: 'Y', at: new Date(2026, 11, 3, 20).toISOString() }),
+  ];
+  const customs = [{ id: 'k', name: 'Weißwein', category: 'Wein', brand: '', style: '', abv: 12, ml: 200 }];
+  const mixes = [{ id: 'm', name: 'Radler', parts: [{ name: 'Bier', ml: 250, abv: 5 }, { name: 'Limo', ml: 250, abv: 0 }] }];
+  const lib = c.libraryItems(drinks, customs, mixes);
+  const pils = lib.find((x) => x.name === 'Pils');
+  assert.equal(pils.count, 2);
+  assert.equal(pils.avgRating, 3);
+  assert.equal(pils.lastAt, drinks[1].at);
+  assert.equal(lib.find((x) => x.name === 'Weißwein').count, 0);
+  const radler = lib.find((x) => x.name === 'Radler');
+  assert.equal(radler.ml, 500);
+  assert.equal(radler.category, 'Mischgetränk');
+  assert.equal(radler.mixId, 'm');
+  assert.equal(lib.length, 4, 'Pils, Helles, Weißwein, Radler');
+});
+
+test('sortLibrary: zuletzt, häufig, Name und Bewertung', () => {
+  const items = [
+    { name: 'Zeta', count: 1, lastAt: '2026-12-01T20:00:00Z', avgRating: 5, brand: '' },
+    { name: 'Alpha', count: 3, lastAt: '2026-12-02T20:00:00Z', avgRating: 2, brand: '' },
+    { name: 'Mitte', count: 0, lastAt: null, avgRating: null, brand: '' },
+  ];
+  assert.deepEqual(c.sortLibrary(items, 'zuletzt').map((x) => x.name), ['Alpha', 'Zeta', 'Mitte']);
+  assert.deepEqual(c.sortLibrary(items, 'haeufig').map((x) => x.name), ['Alpha', 'Zeta', 'Mitte']);
+  assert.deepEqual(c.sortLibrary(items, 'name').map((x) => x.name), ['Alpha', 'Mitte', 'Zeta']);
+  assert.deepEqual(c.sortLibrary(items, 'bewertung').map((x) => x.name), ['Zeta', 'Alpha', 'Mitte']);
+});
+
+test('cleanParts: behält den Anteil in % bei', () => {
+  const p = c.cleanParts([{ name: 'Saft', ml: 150, abv: 0, pct: 50 }, { name: 'Wodka', ml: 90, abv: 40, pct: 30.04 }]);
+  assert.equal(p[0].pct, 50);
+  assert.equal(p[1].pct, 30);
+  assert.equal(c.cleanParts([{ name: 'a', ml: 10, abv: 5 }])[0].pct, undefined);
+});

@@ -954,3 +954,11 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
 :root[data-design="hopfen"] { --malt: #7aa93c; --malt-deep: #5b8428; --on-malt: #10170b; }
 :root[data-design="stout"]  { --malt: #6b4a32; --malt-deep: #4a3120; --on-malt: #f6ecd6; }
 :root[data-design="nacht"]  { --malt: #2f6f74; --malt-deep: #1f4f53; --on-malt: #f2efe6; }
+
+/* Zutaten (Mischgetränke) und Bibliothek */
+.parts { display: grid; gap: 0.45rem; }
+.part-row { display: grid; grid-template-columns: minmax(0, 1fr) 4.6rem 4.6rem auto; gap: 0.35rem; align-items: center; }
+.part-row input { min-width: 0; }
+.parts > .btn { justify-self: start; }
+.library li { align-items: center; }
+.library .btn { flex: none; }

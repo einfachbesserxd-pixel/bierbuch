@@ -764,3 +764,99 @@ export function designStatus(drinks) {
     return { ...d, unlocked: raw >= d.rule.need, value: Math.min(raw, d.rule.need), need: d.rule.need };
   });
 }
+
+/**
+ * Zutaten eines Mischgetränks: { name, ml, abv }. Ungültige Zeilen fallen weg,
+ * Namen und Zahlen werden begrenzt. Gibt undefined zurück, wenn nichts übrig bleibt.
+ */
+export function cleanParts(parts) {
+  if (!Array.isArray(parts)) return undefined;
+  const out = parts
+    .filter((p) => p && typeof p === 'object')
+    .map((p) => ({
+      name: String(p.name ?? '').trim().slice(0, 60),
+      ml: Number(p.ml),
+      abv: Number(p.abv),
+      pct: p.pct === undefined ? undefined : Number(p.pct),
+    }))
+    .filter((p) => p.name && Number.isFinite(p.ml) && p.ml > 0 && Number.isFinite(p.abv) && p.abv >= 0 && p.abv <= 80)
+    .map((p) => ({
+      name: p.name,
+      ml: Math.min(Math.round(p.ml), 5000),
+      abv: Math.round(p.abv * 10) / 10,
+      ...(Number.isFinite(p.pct) && p.pct > 0 && p.pct <= 100 ? { pct: Math.round(p.pct * 10) / 10 } : {}),
+    }));
+  return out.length ? out.slice(0, 20) : undefined;
+}
+
+/** Gesamtmenge, Alkoholgehalt (volumengewichtet) und Standardgetränke eines Mischs. */
+export function mixTotals(parts) {
+  const clean = cleanParts(parts) ?? [];
+  const ml = clean.reduce((sum, p) => sum + p.ml, 0);
+  const pure = clean.reduce((sum, p) => sum + (p.ml * p.abv) / 100, 0); // ml reiner Alkohol
+  const abv = ml > 0 ? Math.round((pure / ml) * 1000) / 10 : 0;
+  return { ml, abv, std: ml > 0 ? standardDrinks(ml, abv) : 0 };
+}
+
+/** Schlüssel, unter dem ein Getränk in der Bibliothek zusammengefasst wird. */
+function libraryKey(x) {
+  return [x.category, x.name, x.brand ?? '', x.style ?? '', x.ml, x.abv]
+    .map((v) => String(v ?? '').trim().toLowerCase())
+    .join('|');
+}
+
+/**
+ * Bibliothek: alle je erfassten Getränke, gleiche zusammengefasst, plus Vorlagen und Mischgetränke,
+ * die noch nie getrunken wurden (count 0).
+ */
+export function libraryItems(drinks, customs = [], mixes = []) {
+  const items = new Map();
+  for (const d of drinks) {
+    const key = libraryKey(d);
+    let it = items.get(key);
+    if (!it) {
+      it = {
+        key, name: d.name, category: d.category, brand: d.brand ?? '', style: d.style ?? '',
+        abv: d.abv, ml: d.ml, parts: d.parts, count: 0, lastAt: null, ratings: [], place: '',
+      };
+      items.set(key, it);
+    }
+    it.count += 1;
+    if (!it.lastAt || Date.parse(d.at) > Date.parse(it.lastAt)) {
+      it.lastAt = d.at;
+      it.place = d.place ?? '';
+    }
+    if (d.rating) it.ratings.push(d.rating);
+    if (!it.parts && d.parts) it.parts = d.parts;
+  }
+  const addTemplate = (x, extra = {}) => {
+    const key = libraryKey(x);
+    if (!items.has(key)) {
+      items.set(key, {
+        key, name: x.name, category: x.category, brand: x.brand ?? '', style: x.style ?? '',
+        abv: x.abv, ml: x.ml, parts: x.parts, count: 0, lastAt: null, ratings: [], place: '', ...extra,
+      });
+    }
+  };
+  for (const x of customs) addTemplate(x);
+  for (const m of mixes) {
+    const t = mixTotals(m.parts);
+    addTemplate({ name: m.name, category: 'Mischgetränk', brand: '', style: '', abv: t.abv, ml: t.ml, parts: m.parts }, { mixId: m.id });
+  }
+  return [...items.values()].map((it) => ({
+    ...it,
+    avgRating: it.ratings.length ? it.ratings.reduce((a, b) => a + b, 0) / it.ratings.length : null,
+  }));
+}
+
+/** Sortiert die Bibliothek: zuletzt, häufig, name oder bewertung. */
+export function sortLibrary(items, by = 'zuletzt') {
+  const time = (x) => (x.lastAt ? Date.parse(x.lastAt) : 0);
+  const cmp = {
+    zuletzt: (a, b) => time(b) - time(a) || a.name.localeCompare(b.name, 'de'),
+    haeufig: (a, b) => b.count - a.count || time(b) - time(a) || a.name.localeCompare(b.name, 'de'),
+    name: (a, b) => a.name.localeCompare(b.name, 'de') || (a.brand ?? '').localeCompare(b.brand ?? '', 'de'),
+    bewertung: (a, b) => (b.avgRating ?? -1) - (a.avgRating ?? -1) || b.count - a.count,
+  }[by] ?? ((a, b) => time(b) - time(a));
+  return [...items].sort(cmp);
+}

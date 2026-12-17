@@ -40,7 +40,7 @@ const agoLabel = (min) => {
 
 // ---------- Speicher ----------
 
-const emptyState = () => ({ drinks: [], customs: [], places: [], wishes: [], sessionMeta: {}, challenge: null, design: 'standard', unlockedDesigns: [] });
+const emptyState = () => ({ drinks: [], customs: [], mixes: [], places: [], wishes: [], sessionMeta: {}, challenge: null, design: 'standard', unlockedDesigns: [] });
 let recovered = false; // true, wenn beschädigte Daten gesichert wurden
 
 function load() {
@@ -86,7 +86,7 @@ function save() {
 const sessionTitle = (g) => state.sessionMeta[g.id]?.title || fmtDay.format(g.start);
 
 // Aktueller Zustand des Formulars (Foto und Wunsch, die beim Speichern gebraucht werden)
-const pending = { photo: '', wishId: null };
+const pending = { photo: '', wishId: null, parts: undefined };
 
 // ---------- Theme ----------
 
@@ -342,6 +342,43 @@ function showMsg(text, isError = false) {
   el.classList.toggle('error', isError);
 }
 
+/** Füllt Kategorie, Name, Marke, Stil, % vol, Menge und ggf. Zutaten aus einer Quelle (Drink, Vorlage, Mix). */
+function applySource(src) {
+  setRadio('category', src.category ?? 'Bier');
+  $('#f-name').value = src.name ?? '';
+  $('#f-brand').value = src.brand ?? '';
+  $('#f-style').value = src.style ?? '';
+  $('#f-abv').value = src.abv != null ? String(src.abv).replace('.', ',') : '';
+  const preset = Object.entries(c.VOLUME_PRESETS).find(([, v]) => v === src.ml);
+  if (src.ml == null) setRadio('volume', '0.5 l');
+  else if (preset) setRadio('volume', preset[0]);
+  else { setRadio('volume', 'frei'); $('#f-free').value = String(src.ml); }
+  showParts(src.parts);
+}
+
+/** Vorlage eines Mischgetränks als Quelle fürs Formular. */
+function mixSource(id) {
+  const m = state.mixes.find((x) => x.id === id);
+  if (!m) return null;
+  const t = c.mixTotals(m.parts);
+  return { name: m.name, category: 'Mischgetränk', brand: '', style: '', abv: t.abv, ml: t.ml, parts: m.parts };
+}
+
+/** Zutaten im Formular anzeigen oder ausblenden. */
+function showParts(parts) {
+  pending.parts = parts?.length ? parts : undefined;
+  $('#parts-box').hidden = !pending.parts;
+  sheetParts.set(pending.parts ?? []);
+  if (pending.parts) $('#f-parts-total').textContent = mixSummary(c.mixTotals(pending.parts));
+}
+
+/** Wer Menge oder % vol von Hand ändert, passt nicht mehr zu den Zutaten: Zutaten fallen weg. */
+function dropParts() {
+  if (!pending.parts) return;
+  pending.parts = undefined;
+  $('#parts-box').hidden = true;
+}
+
 /** Öffnet das Formular: neu (mit Vorlage oder Wunsch) oder zum Bearbeiten. */
 function openSheet({ drink = null, prefill = null, wishId = null } = {}) {
   form.reset();
@@ -353,16 +390,8 @@ function openSheet({ drink = null, prefill = null, wishId = null } = {}) {
   fillSessionSelect(drink?.session ?? '');
 
   const src = drink ?? prefill ?? {};
-  setRadio('category', src.category ?? 'Bier');
-  $('#f-name').value = src.name ?? '';
-  $('#f-brand').value = src.brand ?? '';
-  $('#f-style').value = src.style ?? '';
-  $('#f-abv').value = src.abv != null ? String(src.abv).replace('.', ',') : '';
+  applySource(src);
   $('#f-price').value = src.price != null ? String(src.price).replace('.', ',') : '';
-  const preset = Object.entries(c.VOLUME_PRESETS).find(([, v]) => v === src.ml);
-  if (src.ml == null) setRadio('volume', '0.5 l');
-  else if (preset) setRadio('volume', preset[0]);
-  else { setRadio('volume', 'frei'); $('#f-free').value = String(src.ml); }
   $('#f-place').value = src.place ?? (drink ? '' : (state.drinks.at(-1)?.place ?? ''));
   $('#f-at').value = localInputValue(drink ? new Date(drink.at) : new Date());
   setRadio('rating', String(src.rating ?? 0));
@@ -407,9 +436,14 @@ function fileToThumb(file) {
 
 form.addEventListener('change', (e) => {
   if (e.target.name === 'category') renderKatalog();
+  if (e.target.name === 'volume') dropParts();
   updatePreview();
 });
-form.addEventListener('input', updatePreview);
+form.addEventListener('input', (e) => {
+  // Eingaben in der Zutatenliste selbst ändern die Zutaten, nicht die Menge von Hand.
+  if (!e.target.closest('#parts-box') && (e.target.id === 'f-abv' || e.target.id === 'f-free')) dropParts();
+  updatePreview();
+});
 
 $('#f-photo').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -442,7 +476,7 @@ form.addEventListener('submit', (e) => {
     const i = state.drinks.findIndex((x) => x.id === editId);
     if (i >= 0) {
       const old = state.drinks[i];
-      state.drinks[i] = { ...old, ...d, id: editId, session: d.session ?? old.session };
+      state.drinks[i] = { ...old, ...d, id: editId, session: d.session ?? old.session, parts: pending.parts };
     }
     save();
     closeSheet();
@@ -452,7 +486,7 @@ form.addEventListener('submit', (e) => {
   }
 
   const session = d.session ?? c.sessionIdForNew(state.drinks, Date.parse(d.at), uid());
-  state.drinks.push({ id: uid(), ...d, session });
+  state.drinks.push({ id: uid(), ...d, session, parts: pending.parts });
   if ($('#f-custom').checked) saveCustom(d);
   if (d.place && !state.places.some((p) => p.name.toLowerCase() === d.place.toLowerCase())) {
     state.places.push({ id: uid(), name: d.place });
@@ -1170,7 +1204,11 @@ function renderLists() {
   filter.value = places.includes(current) ? current : '';
 
   $('#custom-pick').innerHTML = '<option value="">Aus eigenen Getränken …</option>' +
-    state.customs.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.brand)} · ${nf1.format(x.abv)} %</option>`).join('');
+    state.customs.map((x) => `<option value="${esc(x.id)}">${esc(x.name)} · ${esc(x.brand)} · ${nf1.format(x.abv)} %</option>`).join('') +
+    state.mixes.map((m) => {
+      const t = c.mixTotals(m.parts);
+      return `<option value="mix:${esc(m.id)}">Mix: ${esc(m.name)} · ${nf0.format(t.ml)} ml · ${nf1.format(t.abv)} %</option>`;
+    }).join('');
 }
 
 function renderMore() {
@@ -1188,6 +1226,19 @@ function renderMore() {
       <li><span><span class="dname">${esc(x.name)}</span> <span class="dmeta">${esc([x.brand, x.style, volumeLabel(x.ml), `${nf1.format(x.abv)} % vol`].filter(Boolean).join(' · '))}</span></span>
         <button class="mini danger" type="button" data-custom-del="${esc(x.id)}" aria-label="${esc(x.name)} entfernen">${CROSS}</button></li>`).join('')
     : '<li class="muted">Noch keine eigenen Getränke. Beim Erfassen kannst du eins als Vorlage speichern.</li>';
+  $('#mixes').innerHTML = state.mixes.length
+    ? state.mixes.map((m) => {
+      const t = c.mixTotals(m.parts);
+      const parts = (m.parts ?? []).map((p) => `${p.name} ${nf0.format(p.ml)} ml`).join(' · ');
+      return `
+      <li><span><span class="dname">${esc(m.name)}</span> <span class="dmeta">${esc(parts)}</span><br><span class="dmeta">${nf0.format(t.ml)} ml · ${nf1.format(t.abv)} % vol · ≈ ${nf2.format(t.std)} Standardgetränke</span></span>
+        <span class="row-actions">
+          <button class="btn small ghost" type="button" data-mix-log="${esc(m.id)}">Eintragen</button>
+          <button class="btn small ghost" type="button" data-mix-edit="${esc(m.id)}">Ändern</button>
+          <button class="mini danger" type="button" data-mix-del="${esc(m.id)}" aria-label="${esc(m.name)} entfernen">${CROSS}</button>
+        </span></li>`;
+    }).join('')
+    : '<li class="muted">Noch keine Mischgetränke. Lege z. B. Radler oder Hugo mit Zutaten an.</li>';
 }
 
 let mapMode = 'schematic';
@@ -1296,6 +1347,11 @@ function importDrinks(list) {
   for (const raw of list) {
     const d = { ...raw, id: raw.id || uid() };
     if (d.photo !== undefined && !/^data:image\/(jpeg|png|webp|gif);base64,/.test(String(d.photo))) delete d.photo;
+    if (d.parts !== undefined) {
+      const parts = c.cleanParts(d.parts);
+      if (parts) d.parts = parts;
+      else delete d.parts;
+    }
     if (ids.has(d.id) || c.validateDrink(d).length) {
       skipped++;
       continue;
@@ -1337,6 +1393,9 @@ $('#import-json').addEventListener('change', async (e) => {
     if (!Array.isArray(data.drinks)) throw new Error('keine Liste „drinks“ gefunden');
     const r = importDrinks(data.drinks);
     mergeById(state.customs, data.customs);
+    mergeById(state.mixes, (data.mixes ?? [])
+      .filter((m) => m && typeof m.name === 'string' && c.cleanParts(m.parts))
+      .map((m) => ({ ...m, name: m.name.slice(0, 60), parts: c.cleanParts(m.parts) })));
     mergeById(state.places, data.places);
     mergeById(state.wishes, data.wishes);
     for (const [k, v] of Object.entries(data.sessionMeta ?? {})) {
@@ -1439,20 +1498,216 @@ document.addEventListener('click', (e) => {
   return undefined;
 });
 
-// Eigenes Getränk im Formular auswählen: füllt die Felder
+// Eigenes Getränk oder Mischgetränk im Formular auswählen: füllt die Felder
 $('#custom-pick').addEventListener('change', (e) => {
-  const x = state.customs.find((item) => item.id === e.target.value);
+  const value = e.target.value;
   e.target.value = '';
-  if (!x) return;
-  setRadio('category', x.category);
-  $('#f-name').value = x.name;
-  $('#f-brand').value = x.brand ?? '';
-  $('#f-style').value = x.style ?? '';
-  $('#f-abv').value = String(x.abv).replace('.', ',');
-  const preset = Object.entries(c.VOLUME_PRESETS).find(([, v]) => v === x.ml);
-  if (preset) setRadio('volume', preset[0]);
-  else { setRadio('volume', 'frei'); $('#f-free').value = String(x.ml); }
+  if (!value) return;
+  const src = value.startsWith('mix:')
+    ? mixSource(value.slice(4))
+    : state.customs.find((item) => item.id === value);
+  if (!src) return;
+  applySource(src);
   updatePreview();
+});
+
+// ---------- Zutaten, Mischgetränke, Bibliothek ----------
+
+const mixSummary = (t) => `Gesamt ${nf0.format(t.ml)} ml · ${nf1.format(t.abv)} % vol · ≈ ${nf2.format(t.std)} Standardgetränke`;
+
+/**
+ * Editor für Zutatenzeilen (Name, ml, % vol). onChange bekommt die bereinigten Zutaten
+ * oder undefined, wenn keine gültige Zeile da ist. set() ruft onChange nicht auf.
+ */
+function partsEditor(container, onChange, opts = {}) {
+  let rows = [];
+  let unit = 'ml'; // 'ml' oder '%': bei % wird die Menge aus dem Anteil und der Gesamtmenge berechnet
+  const total = () => (opts.total ? opts.total() : 0);
+  const draw = () => {
+    container.innerHTML = rows.map((r, i) => `
+      <div class="part-row">
+        <input type="text" data-k="name" data-i="${i}" value="${esc(r.name)}" maxlength="60" placeholder="Zutat" aria-label="Zutat ${i + 1}">
+        <input type="text" inputmode="numeric" data-k="ml" data-i="${i}" value="${esc(r.ml)}" placeholder="${unit === '%' ? '%' : 'ml'}" aria-label="Menge ${i + 1} in ${unit === '%' ? 'Prozent' : 'ml'}">
+        <input type="text" inputmode="decimal" data-k="abv" data-i="${i}" value="${esc(r.abv)}" placeholder="% vol" aria-label="Alkohol ${i + 1} in Prozent">
+        <button type="button" class="mini danger" data-rm="${i}" aria-label="Zutat ${i + 1} entfernen">${CROSS}</button>
+      </div>`).join('') + '<button type="button" class="btn small ghost" data-add>+ Zutat</button>';
+  };
+  const current = () => c.cleanParts(rows.map((r) => {
+    const v = parseNum(r.ml);
+    if (unit === '%') return { name: r.name, pct: v, ml: (total() * v) / 100, abv: parseNum(r.abv) };
+    return { name: r.name, ml: v, abv: parseNum(r.abv) };
+  }));
+  container.addEventListener('input', (e) => {
+    const i = Number(e.target.dataset.i);
+    if (!e.target.dataset.k || !rows[i]) return;
+    rows[i][e.target.dataset.k] = e.target.value;
+    onChange(current());
+  });
+  container.addEventListener('click', (e) => {
+    const rm = e.target.closest('[data-rm]');
+    if (rm) rows.splice(Number(rm.dataset.rm), 1);
+    else if (e.target.closest('[data-add]')) rows.push({ name: '', ml: '', abv: '' });
+    else return;
+    draw();
+    onChange(current());
+  });
+  return {
+    set(parts = [], u = unit) {
+      unit = u;
+      rows = parts.map((p) => ({
+        name: p.name,
+        ml: unit === '%' ? String(p.pct ?? '') : String(p.ml),
+        abv: String(p.abv).replace('.', ','),
+      }));
+      draw();
+    },
+    setUnit(u) {
+      unit = u;
+      draw();
+      onChange(current());
+    },
+    get: current,
+    sumPct: () => rows.reduce((sum, r) => sum + (parseNum(r.ml) || 0), 0),
+  };
+}
+
+/** Zutaten im Erfassen-Formular: Änderungen wirken sofort auf Menge und % vol. */
+const sheetParts = partsEditor($('#f-parts'), (parts) => {
+  pending.parts = parts;
+  if (parts) {
+    const t = c.mixTotals(parts);
+    $('#f-parts-total').textContent = mixSummary(t);
+    setRadio('volume', 'frei');
+    $('#f-free').value = String(t.ml);
+    $('#f-abv').value = String(t.abv).replace('.', ',');
+  } else {
+    $('#f-parts-total').textContent = 'Mindestens eine Zutat mit Name, Menge und % vol angeben.';
+  }
+  updatePreview();
+});
+
+/** Mischgetränk anlegen oder ändern. */
+const mixTotalMl = () => parseNum($('#mix-total-ml').value) || 0;
+const mixEditor = partsEditor($('#mix-parts'), (parts) => showMixTotal(parts), { total: mixTotalMl });
+function showMixTotal(parts) {
+  if (!parts) {
+    $('#mix-total').textContent = $('#mix-unit').value === '%' && !mixTotalMl()
+      ? 'Gesamtmenge in ml angeben.'
+      : 'Mindestens eine Zutat mit Name, Menge und % vol angeben.';
+    return;
+  }
+  let text = mixSummary(c.mixTotals(parts));
+  if ($('#mix-unit').value === '%') {
+    const sum = mixEditor.sumPct();
+    if (Math.abs(sum - 100) > 0.5) text += ` · Anteile ergeben ${nf1.format(sum)} % (sollten 100 % sein)`;
+  }
+  $('#mix-total').textContent = text;
+}
+
+function openMix(mix = null) {
+  const unit = mix?.total ? '%' : 'ml';
+  $('#mix-id').value = mix?.id ?? '';
+  $('#mix-heading').textContent = mix ? 'Mischgetränk ändern' : 'Neues Mischgetränk';
+  $('#mix-name').value = mix?.name ?? '';
+  $('#mix-unit').value = unit;
+  $('#mix-total-field').hidden = unit !== '%';
+  $('#mix-total-ml').value = mix?.total ? String(mix.total) : '';
+  $('#mix-msg').textContent = '';
+  mixEditor.set(mix?.parts ?? [{ name: '', ml: '', abv: '' }], unit);
+  showMixTotal(mixEditor.get());
+  $('#mix-dialog').showModal();
+}
+
+$('#mix-new').addEventListener('click', () => openMix());
+$('#mix-close').addEventListener('click', () => $('#mix-dialog').close());
+$('#mix-unit').addEventListener('change', () => {
+  const unit = $('#mix-unit').value;
+  $('#mix-total-field').hidden = unit !== '%';
+  mixEditor.setUnit(unit);
+});
+$('#mix-total-ml').addEventListener('input', () => showMixTotal(mixEditor.get()));
+$('#mix-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('#mix-name').value.trim().slice(0, 60);
+  const percent = $('#mix-unit').value === '%';
+  const parts = mixEditor.get();
+  if (!name) { $('#mix-msg').textContent = 'Name fehlt.'; return; }
+  if (percent && !mixTotalMl()) { $('#mix-msg').textContent = 'Gesamtmenge in ml angeben.'; return; }
+  if (!parts) { $('#mix-msg').textContent = 'Mindestens eine Zutat mit Name, Menge und % vol angeben.'; return; }
+  const total = percent ? mixTotalMl() : undefined;
+  const id = $('#mix-id').value;
+  const mix = id ? state.mixes.find((x) => x.id === id) : null;
+  if (mix) Object.assign(mix, { name, parts, total });
+  else state.mixes.push({ id: uid(), name, parts, total });
+  save();
+  $('#mix-dialog').close();
+  refresh();
+  toast('Mischgetränk gespeichert', name, false);
+});
+
+$('#mixes').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const id = btn.dataset.mixLog ?? btn.dataset.mixEdit ?? btn.dataset.mixDel;
+  const mix = state.mixes.find((x) => x.id === id);
+  if (!mix) return;
+  if (btn.dataset.mixLog !== undefined) {
+    openSheet({ prefill: mixSource(mix.id) });
+  } else if (btn.dataset.mixEdit !== undefined) {
+    openMix(mix);
+  } else {
+    const removed = mix;
+    state.mixes = state.mixes.filter((x) => x.id !== mix.id);
+    save();
+    refresh();
+    undoToast(`${removed.name} entfernt`, () => {
+      state.mixes.push(removed);
+      save();
+      refresh();
+    });
+  }
+});
+
+// Bibliothek: alle je erfassten Getränke, sortiert und durchsuchbar
+const libraryDialog = $('#library-dialog');
+let libItems = new Map();
+
+function renderLibrary() {
+  const q = $('#lib-search').value.trim().toLowerCase();
+  const cat = $('#lib-cat').value;
+  const all = c.libraryItems(state.drinks, state.customs, state.mixes);
+  const shown = all.filter((x) => (!cat || x.category === cat)
+    && (!q || [x.name, x.brand, x.style].join(' ').toLowerCase().includes(q)));
+  const items = c.sortLibrary(shown, $('#lib-sort').value);
+  libItems = new Map(items.map((x) => [x.key, x]));
+  $('#library-list').innerHTML = items.length
+    ? items.map((x) => {
+      const meta = [x.category, x.brand, x.style, volumeLabel(x.ml), `${nf1.format(x.abv)} % vol`, x.avgRating ? `★ ${nf1.format(x.avgRating)}` : '']
+        .filter(Boolean).join(' · ');
+      const hist = x.count
+        ? `${nf0.format(x.count)}× getrunken · zuletzt ${fmtDay.format(new Date(x.lastAt))}`
+        : 'noch nie getrunken';
+      return `<li><span><span class="dname">${esc(x.name)}</span> <span class="dmeta">${esc(meta)}</span><br><span class="dmeta">${esc(hist)}</span></span><button class="btn small" type="button" data-lib-again="${esc(x.key)}">Nochmal</button></li>`;
+    }).join('')
+    : '<li class="muted">Nichts gefunden. Erfasse ein Getränk, dann erscheint es hier.</li>';
+}
+
+function openLibrary() {
+  renderLibrary();
+  libraryDialog.showModal();
+}
+
+['#lib-search', '#lib-sort', '#lib-cat'].forEach((sel) => $(sel).addEventListener('input', renderLibrary));
+$('#lib-close').addEventListener('click', () => libraryDialog.close());
+$('#library-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-lib-again]');
+  const item = btn && libItems.get(btn.dataset.libAgain);
+  if (!item) return;
+  libraryDialog.close();
+  openSheet({ prefill: item });
+});
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-open-lib]')) openLibrary();
 });
 
 // ---------- Start ----------

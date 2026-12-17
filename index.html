@@ -49,7 +49,7 @@
       </article>
 
       <article class="label-card">
-        <header class="card-head"><h2>Noch einmal</h2><span class="kicker">ein Tap</span></header>
+        <header class="card-head"><h2>Noch einmal</h2><span class="kicker">ein Tap</span><button class="link" type="button" data-open-lib>Bibliothek</button></header>
         <div id="quick" class="quick"></div>
       </article>
     </section>
@@ -207,6 +207,18 @@
         <ul id="customs" class="plain-list"></ul>
       </article>
 
+      <article class="label-card">
+        <header class="card-head"><h2>Mischgetränke</h2><button id="mix-new" class="link" type="button">Neu</button></header>
+        <p class="muted">Eigene Mischungen aus Zutaten. Beim Erfassen kannst du die Zusammensetzung für den Abend noch ändern.</p>
+        <ul id="mixes" class="plain-list"></ul>
+      </article>
+
+      <article class="label-card">
+        <header class="card-head"><h2>Bibliothek</h2><span class="kicker">alles, was du je getrunken hast</span></header>
+        <p class="muted">Sortiert nach Zuletzt, Häufigkeit, Name oder Bewertung. Ein Tap trägt ein Getränk wieder ein.</p>
+        <div class="actions"><button class="btn" type="button" data-open-lib>Bibliothek öffnen</button></div>
+      </article>
+
       <article class="label-card data">
         <header class="card-head"><h2>Daten</h2></header>
         <p class="muted">Alles bleibt auf diesem Gerät. JSON sichert alles, CSV ist für Tabellen. Import überspringt vorhandene IDs.</p>
@@ -361,6 +373,12 @@
         </div>
       </div>
 
+      <fieldset id="parts-box" class="field" hidden>
+        <legend class="label">Zusammensetzung für diesen Abend</legend>
+        <div id="f-parts" class="parts"></div>
+        <p id="f-parts-total" class="preview" aria-live="polite"></p>
+      </fieldset>
+
       <label class="field">
         <span class="label">Notiz</span>
         <textarea id="f-note" rows="2" maxlength="500"></textarea>
@@ -385,6 +403,74 @@
   </dialog>
 
   <!-- Abend: Titel und Gäste -->
+  <dialog id="mix-dialog" class="sheet small" aria-labelledby="mix-heading">
+    <form id="mix-form" class="form" autocomplete="off" novalidate>
+      <header class="sheet-head">
+        <h2 id="mix-heading">Neues Mischgetränk</h2>
+        <button id="mix-close" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <input id="mix-id" type="hidden">
+      <label class="field">
+        <span class="label">Name</span>
+        <input id="mix-name" type="text" maxlength="60" placeholder="z. B. Hugo, Radler, Aperol Spritz">
+      </label>
+      <div class="grid-2">
+        <label class="field">
+          <span class="label">Angabe der Zutaten</span>
+          <select id="mix-unit">
+            <option value="ml">Menge in ml</option>
+            <option value="%">Anteil in %</option>
+          </select>
+        </label>
+        <label id="mix-total-field" class="field" hidden>
+          <span class="label">Gesamtmenge in ml</span>
+          <input id="mix-total-ml" type="text" inputmode="numeric" placeholder="z. B. 300">
+        </label>
+      </div>
+      <fieldset class="field">
+        <legend class="label">Zutaten</legend>
+        <div id="mix-parts" class="parts"></div>
+      </fieldset>
+      <footer class="sheet-foot">
+        <p id="mix-total" class="preview" aria-live="polite"></p>
+        <button class="btn primary" type="submit">Speichern</button>
+      </footer>
+      <p id="mix-msg" class="msg" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+
+  <dialog id="library-dialog" class="sheet" aria-labelledby="lib-heading">
+    <div class="form">
+      <header class="sheet-head">
+        <h2 id="lib-heading">Bibliothek</h2>
+        <button id="lib-close" class="round" type="button" aria-label="Schließen">×</button>
+      </header>
+      <div class="grid-2">
+        <label class="field span-2">
+          <span class="label">Suchen</span>
+          <input id="lib-search" type="search" placeholder="Name, Marke, Stil">
+        </label>
+        <label class="field">
+          <span class="label">Sortieren</span>
+          <select id="lib-sort">
+            <option value="zuletzt">Zuletzt getrunken</option>
+            <option value="haeufig">Am häufigsten</option>
+            <option value="name">Name</option>
+            <option value="bewertung">Bewertung</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Kategorie</span>
+          <select id="lib-cat">
+            <option value="">Alle</option>
+            <option>Bier</option><option>Wein</option><option>Sekt</option><option>Spirituose</option><option>Cider</option><option>Mischgetränk</option>
+          </select>
+        </label>
+      </div>
+      <ul id="library-list" class="plain-list library"></ul>
+    </div>
+  </dialog>
+
   <dialog id="scan-dialog" class="sheet small" aria-labelledby="scan-heading">
     <div class="form">
       <header class="sheet-head">
