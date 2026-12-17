@@ -6,7 +6,7 @@ Alles läuft im Browser ohne Build-Schritt und ohne Abhängigkeiten. Die Daten l
 ## Starten
 
 ```bash
-npm test      # Berechnungslogik und Katalog, 60 Tests, Node 22
+npm test      # Berechnungslogik und Katalog, 65 Tests, Node 22
 npm start     # statischer Server auf http://localhost:8080
 ```
 
@@ -15,6 +15,20 @@ npm start     # statischer Server auf http://localhost:8080
 
 Über den Server öffnen, nicht per Doppelklick: ES-Module funktionieren über `file://` nicht.
 Standortabfrage funktioniert nur über https oder localhost.
+
+## Auf dem Handy nutzen
+
+Die App läuft im Browser des Handys. Sie braucht keinen PC und keine Installation aus dem App Store.
+
+Adresse nach der Veröffentlichung: **https://einfachbesserxd-pixel.github.io/bierbuch/**
+
+1. **iPhone (Safari):** Adresse öffnen, unten auf das Teilen-Symbol tippen, dann „Zum Home-Bildschirm“.
+2. **Android (Chrome):** Adresse öffnen, oben rechts auf die drei Punkte tippen, dann „Zum Startbildschirm hinzufügen“ oder „App installieren“.
+3. Das Bierbuch-Symbol öffnet die App ab jetzt im Vollbild.
+
+Deine Daten liegen auf dem Handy, nicht auf einem Server. Wer die App auf dem PC und auf dem Handy nutzt, hat dort zwei getrennte Datenbestände. Mit „Mehr → Daten → JSON exportieren“ und „JSON importieren“ kannst du sie übertragen.
+
+Die Veröffentlichung: Das Repo muss öffentlich sein und GitHub Pages aktiviert, Quelle „Branch main, Ordner /(root)“. Unter Settings → General → Danger Zone → „Change visibility“ und unter Settings → Pages.
 
 ## Struktur
 
@@ -68,6 +82,8 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 - **Mehr:** Orte verwalten und einen Standort setzen, eigene Getränke verwalten, Export und Import (JSON komplett, CSV für Tabellen mit Semikolon), alles löschen.
 - **Widget:** große Variante mit Abend, Wochenlimit und nächstem Abzeichen; kleine Variante nur mit Abend. Aktualisiert sich jede Minute und beim Zurückkehren in den Tab.
 - **Als App installieren:** Über den Browser auf den Home-Bildschirm legen. Die App startet dann im Vollbild mit eigenem Symbol. Das ist kein Widget.
+- **Mischgetränke:** Eigene Mischungen aus Zutaten, Angabe in ml oder in Anteil %, mit Gesamtmenge. Beim Eintragen lässt sich die Zusammensetzung für den Abend anpassen, Menge und Alkohol werden neu berechnet.
+- **Bibliothek:** Alles, was du je getrunken hast, plus Vorlagen und Mischungen. Sortierbar nach Zuletzt, Häufigkeit, Name oder Bewertung, mit Suche und Kategorie. „Nochmal“ trägt ein Getränk mit Zutaten wieder ein.
 - **Bierglas:** Auf Heute füllt sich ein Glas mit jedem Standardgetränk (Richtwert 4). Ein- und ausschaltbar unter Mehr → Darstellung.
 - **Designs freischalten:** Unter Ziele wählbar. Standard ist frei. Freischaltung nach Anzahl erfasster Getränke: Weizen-Abend ab 10, Hopfengrün ab 25, Stout ab 50, Nachtlokal ab 100. Eine Freischaltung erscheint als Hinweis. Die Wahl bleibt gespeichert.
 - **Flaschenscan:** Plus-Knopf → Scannen. Mit der Kamera liest die App einen EAN-Code (über BarcodeDetector, wenn der Browser es kann); sonst Nummer von Hand eingeben. Die Nummer geht an Open Food Facts, sonst nichts. Name, Marke, Kategorie und Menge werden übernommen. % vol bleibt leer und muss eingetragen werden, weil die Datenbank es nicht zuverlässig liefert.
@@ -76,7 +92,7 @@ Ein Abend ist ein Wert `session` an jedem Getränk. Neue Einträge hängen sich 
 
 ## Geprüft
 
-- 60 Unit-Tests für Berechnung, Katalog, EAN-Prüfziffer und Produktdaten, grün.
+- 65 Unit-Tests für Berechnung, Katalog, EAN-Prüfziffer und Produktdaten, grün.
 - Ende-zu-Ende im Browser (Chromium): Erfassen über die Schnellauswahl, Abende, Blindprobe, Wasser-Zähler, Bingo, Motto und Playlist, Rückblicke, Ortskarte mit simuliertem Standort, Widget groß und klein.
 - Handy-Breite 360 und 390 px: kein horizontales Überlaufen, keine Fehler in der Konsole.
 - Dunkelmodus: Heute, Abend-Karte und Auswertung gesichtet.
