@@ -934,6 +934,9 @@ h2 { font-size: 20px; letter-spacing: -0.015em; }
 
 /* Flasche scannen */
 .scan-row { display: flex; }
+.scan-view { position: relative; overflow: hidden; }
+.scan-view video, .scan-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-view canvas.drawingBuffer { display: none; }
 .scan-video { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border: 1.5px solid var(--ink); border-radius: 8px; }
 
 /* Designs */

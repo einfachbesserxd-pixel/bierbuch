@@ -1754,6 +1754,8 @@ function renderDesigns() {
 
 let scanStream = null;
 let scanTimer = null;
+let scanMode = null; // 'native' (BarcodeDetector) oder 'quagga' (lokale Erkennung)
+let quaggaHandler = null;
 
 const setScanStatus = (text) => { $('#scan-status').textContent = text; };
 
@@ -1763,43 +1765,128 @@ function stopScan() {
   scanStream?.getTracks().forEach((t) => t.stop());
   scanStream = null;
   $('#scan-video').srcObject = null;
+  if (scanMode === 'quagga' && window.Quagga) {
+    try {
+      if (quaggaHandler) window.Quagga.offDetected(quaggaHandler);
+      window.Quagga.stop();
+    } catch {
+      /* Quagga war noch nicht gestartet */
+    }
+  }
+  quaggaHandler = null;
+  scanMode = null;
+  $('#scan-view').innerHTML = '';
+  $('#scan-view').hidden = true;
+}
+
+/** Kamera-Fehler verständlich erklären; die Nummer-Eingabe bleibt immer der Ausweg. */
+function cameraError(err) {
+  stopScan();
+  const denied = err?.name === 'NotAllowedError' || err?.name === 'SecurityError' || err?.name === 'PermissionDeniedError';
+  setScanStatus(denied
+    ? 'Die Kamera ist nicht erlaubt. Erlaube sie in den Einstellungen des Browsers für diese Seite, oder gib die Nummer unter dem Strichcode ein.'
+    : 'Die Kamera konnte nicht gestartet werden. Gib die Nummer unter dem Strichcode ein.');
+}
+
+/** Lokale Erkennung (Quagga2), mitgeliefert unter vendor/, kein Fremdserver. */
+function loadQuagga() {
+  if (window.Quagga) return Promise.resolve(window.Quagga);
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'vendor/quagga.min.js';
+    script.onload = () => (window.Quagga ? resolve(window.Quagga) : reject(new Error('leer')));
+    script.onerror = () => reject(new Error('nicht geladen'));
+    document.head.append(script);
+  });
+}
+
+async function startNativeScan() {
+  scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+  const video = $('#scan-video');
+  video.srcObject = scanStream;
+  video.hidden = false;
+  await video.play();
+  const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+  scanMode = 'native';
+  setScanStatus('Halte den Strichcode ruhig ins Bild.');
+  scanTimer = setInterval(async () => {
+    if (video.readyState < 2) return;
+    try {
+      const found = await detector.detect(video);
+      const code = found.map((f) => f.rawValue).find((v) => c.isValidEan(v));
+      if (code) {
+        stopScan();
+        lookupCode(code);
+      }
+    } catch {
+      /* einzelner Erkennungsfehler: weiter suchen */
+    }
+  }, 400);
+}
+
+async function startQuaggaScan() {
+  setScanStatus('Scanner wird geladen …');
+  let Q;
+  try {
+    Q = await loadQuagga();
+  } catch {
+    setScanStatus('Der Scanner konnte nicht geladen werden. Gib die Nummer unter dem Strichcode ein.');
+    return;
+  }
+  $('#scan-view').hidden = false;
+  setScanStatus('Kamera wird gestartet …');
+  Q.init({
+    inputStream: { type: 'LiveStream', target: $('#scan-view'), constraints: { facingMode: 'environment' } },
+    decoder: { readers: ['ean_reader', 'ean_8_reader', 'upc_reader', 'upc_e_reader'] },
+    locate: true,
+    numOfWorkers: 0,
+  }, (err) => {
+    if (err) {
+      cameraError(err);
+      return;
+    }
+    scanMode = 'quagga';
+    quaggaHandler = (res) => {
+      const code = res?.codeResult?.code;
+      if (!c.isValidEan(code)) return;
+      stopScan();
+      lookupCode(code);
+    };
+    Q.onDetected(quaggaHandler);
+    Q.start();
+    setScanStatus('Halte den Strichcode ruhig ins Bild.');
+  });
 }
 
 async function startScan() {
   const dlg = $('#scan-dialog');
-  const video = $('#scan-video');
   $('#scan-code').value = '';
   setScanStatus('');
-  video.hidden = true;
+  $('#scan-video').hidden = true;
+  $('#scan-view').hidden = true;
   if (!dlg.open) dlg.showModal();
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices?.getUserMedia) {
-    setScanStatus('Die Kamera-Erkennung ist in diesem Browser nicht verfügbar. Gib die Nummer unter dem Strichcode ein.');
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setScanStatus('Dieser Browser hat keinen Kamera-Zugriff. Gib die Nummer unter dem Strichcode ein.');
     return;
   }
-  try {
-    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    video.srcObject = scanStream;
-    video.hidden = false;
-    await video.play();
-    const detector = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
-    setScanStatus('Halte den Strichcode ruhig ins Bild.');
-    scanTimer = setInterval(async () => {
-      if (video.readyState < 2) return;
-      try {
-        const found = await detector.detect(video);
-        const code = found.map((f) => f.rawValue).find((v) => c.isValidEan(v));
-        if (code) {
-          stopScan();
-          lookupCode(code);
-        }
-      } catch {
-        /* einzelner Erkennungsfehler: weiter suchen */
-      }
-    }, 400);
-  } catch {
-    video.hidden = true;
-    setScanStatus('Keine Kamera-Freigabe. Gib die Nummer unter dem Strichcode ein.');
+  if ('BarcodeDetector' in window) {
+    try {
+      await startNativeScan();
+      return;
+    } catch (err) {
+      if (err?.name) { cameraError(err); return; }
+      stopScan();
+    }
   }
+  try {
+    // Kamera-Freigabe vorab, damit eine Ablehnung klar gemeldet wird
+    const probe = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    probe.getTracks().forEach((t) => t.stop());
+  } catch (err) {
+    cameraError(err);
+    return;
+  }
+  await startQuaggaScan();
 }
 
 async function lookupCode(code) {
